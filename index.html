@@ -798,6 +798,9 @@
           <span class="tag-tcms pendente" id="tagTcmsStatus">TCMS Pendente</span>
           <button type="button" class="btn-mini-link" id="btnTrocarOperador" title="Alterar identificação">Alterar</button>
         </div>
+        <button type="button" class="btn-lock" id="btnToggleSom" title="Ativar ou desativar aviso sonoro de novos munícipes" style="display: flex; align-items: center; gap: 4px;">
+          <span id="iconeSom">🔔</span> <span id="labelSom">Som: Ativo</span>
+        </button>
         <button type="button" class="btn-lock" id="btnBloquearTela" title="Bloquear tela por inatividade ou ausência">
           Bloquear
         </button>
@@ -1245,7 +1248,8 @@
       TOKEN_POSTO: "cadunico_token_posto_v1",
       TCMS_ACEITO: "cadunico_tcms_aceito_v1",
       ACTIVE_FICHA: "cadunico_ficha_ativa_v1",
-      GH_TOKEN: "cadunico_gh_token_v1"
+      GH_TOKEN: "cadunico_gh_token_v1",
+      SOM_FILA: "cadunico_som_fila_v1"
     };
 
     const POSTOS = {
@@ -1306,8 +1310,56 @@
       tcmsAceito: localStorage.getItem(STORAGE_KEYS.TCMS_ACEITO) === "true",
       activeFicha: carregarFichaSalva(),
       revelarCpfFicha: false,
+      somAtivo: localStorage.getItem(STORAGE_KEYS.SOM_FILA) !== "false",
       fila: []
     };
+
+    let audioCtx = null;
+    let audioIniciado = false;
+    let primeiraCargaRealizada = false;
+
+    function tocarSomNovoMunicipe() {
+      if (!state.somAtivo) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        // Tom 1 (587 Hz - D5)
+        const osc1 = audioCtx.createOscillator();
+        const gain1 = audioCtx.createGain();
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(587.33, now);
+        gain1.gain.setValueAtTime(0.001, now);
+        gain1.gain.exponentialRampToValueAtTime(0.2, now + 0.05);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc1.connect(gain1);
+        gain1.connect(audioCtx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.25);
+
+        // Tom 2 (880 Hz - A5)
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(880, now + 0.15);
+        gain2.gain.setValueAtTime(0.001, now + 0.15);
+        gain2.gain.exponentialRampToValueAtTime(0.25, now + 0.2);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start(now + 0.15);
+        osc2.stop(now + 0.5);
+      } catch (err) {
+        console.warn("Não foi possível emitir sinal sonoro:", err);
+      }
+    }
 
     function ehAmbienteTeste() {
       const host = window.location.hostname;
@@ -1402,6 +1454,9 @@
     const elLblOperadorNome = document.getElementById("lblOperadorNome");
     const elTagTcmsStatus = document.getElementById("tagTcmsStatus");
     const elBtnTrocarOperador = document.getElementById("btnTrocarOperador");
+    const elBtnToggleSom = document.getElementById("btnToggleSom");
+    const elIconeSom = document.getElementById("iconeSom");
+    const elLabelSom = document.getElementById("labelSom");
     const elBtnBloquearTela = document.getElementById("btnBloquearTela");
     const elScreenLockOverlay = document.getElementById("screenLockOverlay");
     const elBtnDesbloquearTela = document.getElementById("btnDesbloquearTela");
@@ -1811,6 +1866,40 @@
 
       elBtnTrocarOperador.addEventListener("click", abrirModalTcms);
       elBtnAssinarTcms.addEventListener("click", assinarTcms);
+
+      function atualizarUiSom() {
+        if (elIconeSom && elLabelSom) {
+          elIconeSom.textContent = state.somAtivo ? "🔔" : "🔕";
+          elLabelSom.textContent = state.somAtivo ? "Som: Ativo" : "Som: Mudo";
+        }
+      }
+      atualizarUiSom();
+
+      if (elBtnToggleSom) {
+        elBtnToggleSom.addEventListener("click", () => {
+          state.somAtivo = !state.somAtivo;
+          localStorage.setItem(STORAGE_KEYS.SOM_FILA, String(state.somAtivo));
+          atualizarUiSom();
+          if (state.somAtivo) {
+            tocarSomNovoMunicipe();
+            mostrarToast("Aviso sonoro ativado.");
+          } else {
+            mostrarToast("Aviso sonoro desativado.");
+          }
+        });
+      }
+
+      // Desbloqueia o AudioContext no primeiro clique em qualquer lugar da tela (política de navegadores)
+      window.addEventListener("click", () => {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }, { once: true });
+
       elBtnBloquearTela.addEventListener("click", bloquearTela);
       elBtnDesbloquearTela.addEventListener("click", desbloquearTela);
       if (elInputSenhaDesbloqueio) {
@@ -2230,6 +2319,17 @@
             salvarFichaAtiva(state.activeFicha);
           }
         }
+      }
+
+      // Detecção de novos munícipes para aviso sonoro
+      if (primeiraCargaRealizada) {
+        const idsAntigos = new Set((state.fila || []).map(x => x.row || x.nome));
+        const temNovo = lista.some(x => !idsAntigos.has(x.row || x.nome));
+        if (temNovo) {
+          tocarSomNovoMunicipe();
+        }
+      } else {
+        primeiraCargaRealizada = true;
       }
 
       state.fila = lista;
