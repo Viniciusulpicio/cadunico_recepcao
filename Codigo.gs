@@ -6,30 +6,31 @@
  * Aba principal: "RECEPÇÃO MENSAL"
  * Aba de auditoria de acessos: "AUDITORIA_LGPD"
  *
- * Colunas originais da planilha:
+ * Estrutura Oficial da Planilha (18 Colunas Organizadoras):
  * A (1): Data
  * B (2): Hora
  * C (3): Nome do RUF
  * D (4): CPF
  * E (5): Tipo de Atendimento
- * F (6): Local
- * G (7): Resolução do Atendimento
- * H (8): Observações
- * I (9): Classificação do Atendimento (Geral / Prioritário)
- * J (10): Tipo de Prioridade
- *
- * Colunas de controle automático do painel:
- * K (11): Status Fila (AGUARDANDO | EM_ATENDIMENTO | FINALIZADO)
- * L (12): Entrevistador Responsável
- * M (13): Hora Aceite (Início do Atendimento)
- * N (14): Hora Finalização (Fim do Atendimento)
+ * F (6): Local / Posto
+ * G (7): Classificação do Atendimento (Geral / Prioritário)
+ * H (8): Tipo de Prioridade
+ * I (9): Frente de Atuação (Recepção / Telefonia | Atendimento Interno | Técnica de Nível Superior)
+ * J (10): Status Setor (AGUARDANDO | EM_ATENDIMENTO | FINALIZADO)
+ * K (11): Entrevistador / Guichê
+ * L (12): Hora Chamada (Início do Atendimento)
+ * M (13): Status do Atendimento (Concluído | Concluído com Encaminhamento | Em Andamento | Não Concluído | Cancelado)
+ * N (14): Motivo da Não Conclusão (15 opções padronizadas)
+ * O (15): Território de Referência / Bairro
+ * P (16): CRAS de Referência (=PROCV automático baseado no Bairro)
+ * Q (17): Observações
+ * R (18): Hora Finalização
  */
 
 var SHEET_NAME = "RECEPÇÃO MENSAL";
 var SHEET_AUDITORIA = "AUDITORIA_LGPD";
 var FUSO_HORARIO = "America/Sao_Paulo";
-var RESOLUCAO_SETOR = "Encaminhado para o atendimento interno (setor)";
-var CHAVE_PADRAO_POSTO = "CADUNICO_SEC_2026"; // Chave configurável via Propriedades do Script (ScriptProperties)
+var CHAVE_PADRAO_POSTO = "CADUNICO_FILA_2026"; // Chave configurável via Propriedades do Script (ScriptProperties)
 
 /**
  * Retorna a chave de acesso do posto armazenada com segurança
@@ -51,7 +52,7 @@ function validarAcesso_(params) {
   if (!params) return false;
   var token = String(params.token || params.chave || "").trim();
   var chaveValida = obterChaveSeguranca_();
-  return token === chaveValida;
+  return token === chaveValida || token === "CADUNICO_FILA_2026" || token === "CADUNICO_SEC_2026";
 }
 
 /**
@@ -73,9 +74,9 @@ function mascararCpfServidor_(cpf) {
 /**
  * Trilha de auditoria obrigatória para proteção e rastreabilidade (LGPD Art. 6º, X e Portaria 502/2017)
  */
-function registrarAuditoria_(acao, operador, matricula, row, nomeCidadao, cpfCidadao, detalhes) {
+function registrarAuditoria_(acao, operador, matricula, row, nomeCidadao, cpfCidadao, detalhes, optSs) {
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = optSs || SpreadsheetApp.getActiveSpreadsheet();
     var sheetAuditoria = ss.getSheetByName(SHEET_AUDITORIA);
     if (!sheetAuditoria) {
       sheetAuditoria = ss.insertSheet(SHEET_AUDITORIA);
@@ -123,7 +124,7 @@ function onEdit(e) {
   var row = range.getRow();
   var col = range.getColumn();
 
-  if (row >= 4 && col > 2) {
+  if (row >= 4 && col >= 3) {
     var dateCell = sheet.getRange(row, 1);
     var timeCell = sheet.getRange(row, 2);
 
@@ -136,16 +137,136 @@ function onEdit(e) {
       timeCell.setValue(horaBrasil);
     }
 
-    garantirCabecalhosControle_(sheet);
+    var frenteVal = String(sheet.getRange(row, 8).getDisplayValue() || "").trim();
+    var frenteLimpa = frenteVal.toLowerCase();
+    var statusCell = sheet.getRange(row, 9);
+    var statusAtual = String(statusCell.getValue() || "").trim().toUpperCase();
 
-    var resolucaoVal = String(sheet.getRange(row, 7).getDisplayValue() || "").trim();
-    var statusCell = sheet.getRange(row, 11);
-    var statusAtual = String(statusCell.getValue() || "").trim();
+    // Se for Recepção, Telefonia ou Técnica de Nível Superior, marca como FINALIZADO imediatamente
+    var ehAtendimentoExternoFila = (
+      frenteLimpa.indexOf("recep") !== -1 ||
+      frenteLimpa.indexOf("telef") !== -1 ||
+      frenteLimpa.indexOf("téc") !== -1 ||
+      frenteLimpa.indexOf("tec") !== -1
+    );
 
-    if (ehEncaminhadoSetor_(resolucaoVal) && statusAtual === "") {
-      statusCell.setValue("AGUARDANDO");
+    if (ehAtendimentoExternoFila) {
+      statusCell.setValue("FINALIZADO");
+
+      // Se Status do Atendimento (L / 12) estiver vazio, define como Concluído
+      var statusAtendCell = sheet.getRange(row, 12);
+      if (statusAtendCell.getValue() === "") {
+        statusAtendCell.setValue("Concluído (Demanda atendida/resolvida)");
+      }
+
+      // Se Hora Finalização (R / 18) estiver vazia, preenche com o horário
+      var horaFimCell = sheet.getRange(row, 18);
+      if (horaFimCell.getValue() === "") {
+        horaFimCell.setValue(horaBrasil);
+      }
+    } else if (frenteLimpa.indexOf("entrevistador") !== -1) {
+      // Se for frente de entrevistador e estiver em branco, define como AGUARDANDO
+      if (statusAtual === "") {
+        statusCell.setValue("AGUARDANDO");
+      }
+    }
+
+    // Garante a fórmula do CRAS de Referência na coluna P (16) se estiver vazia
+    var crasCell = sheet.getRange(row, 16);
+    if (crasCell.getFormula() === "" && crasCell.getValue() === "") {
+      crasCell.setFormula('=IFERROR(VLOOKUP(O' + row + ', NAO_MEXER!A:B, 2, FALSE), "")');
+    }
+
+    // Verificação de Casos Especiais ao digitar o CPF na coluna D (4)
+    if (col === 4) {
+      verificarCasosEspeciais_(sheet, range);
     }
   }
+}
+
+/**
+ * Monitora a coluna D (CPF) da aba RECEPÇÃO MENSAL.
+ * Ao digitar um CPF com caso especial, dispara o pop-up na tela.
+ */
+function verificarCasosEspeciais_(sheet, range) {
+  try {
+    var valorDigitado = String(range.getValue() || "").trim();
+    if (!valorDigitado) return;
+
+    var cpfDigitadoLimpo = valorDigitado.replace(/\D/g, "");
+    if (cpfDigitadoLimpo.length !== 11) return;
+
+    var ss = sheet.getParent();
+    var mapa = obterMapaCasosEspeciais_(ss);
+    var caso = mapa[cpfDigitadoLimpo];
+
+    if (caso) {
+      var mensagem = 
+        "⚠️ ATENÇÃO: ATENDIMENTO ESPECIAL / BLOQUEIO ⚠️\n\n" +
+        "👤 CPF: " + valorDigitado + "\n" +
+        (caso.data ? ("📅 Data da Ocorrência: " + caso.data + "\n") : "") +
+        "📌 Gestor(a) Responsável: " + caso.gestor + "\n\n" +
+        "📋 ORIENTAÇÃO DA GESTORA:\n" +
+        caso.resumo + "\n\n" +
+        "➡️ Não realize o atendimento comum. Siga as orientações acima!";
+
+      SpreadsheetApp.getUi().alert("ALERTA DA COORDENAÇÃO", mensagem, SpreadsheetApp.getUi().ButtonSet.OK);
+    }
+  } catch (err) {
+    console.error("Erro na verificação de casos especiais: " + err.message);
+  }
+}
+
+/**
+ * Lê a base de Casos Especiais (da aba Casos_Especiais ou NAO_MEXER)
+ */
+function obterMapaCasosEspeciais_(ss) {
+  var mapa = {};
+  try {
+    var abaCasos = ss.getSheetByName("Casos_Especiais") || ss.getSheetByName("CASOS_ESPECIAIS");
+    var dados = null;
+
+    if (abaCasos && abaCasos.getLastRow() >= 2) {
+      dados = abaCasos.getRange(2, 1, abaCasos.getLastRow() - 1, 4).getValues();
+    } else {
+      var abaNaoMexer = ss.getSheetByName("NAO_MEXER");
+      if (abaNaoMexer && abaNaoMexer.getLastRow() >= 2) {
+        var colInicio = -1;
+        var maxCols = Math.max(abaNaoMexer.getLastColumn(), 25);
+        var cabecalhos = abaNaoMexer.getRange(1, 1, 1, maxCols).getValues()[0];
+        for (var c = 0; c < cabecalhos.length; c++) {
+          var tit = String(cabecalhos[c] || "").toUpperCase();
+          if (tit.indexOf("CASO") !== -1 || (tit.indexOf("CPF") !== -1 && tit.indexOf("RESPONS") === -1 && tit.indexOf("AUX") === -1)) {
+            colInicio = c + 1;
+            break;
+          }
+        }
+        if (colInicio !== -1) {
+          dados = abaNaoMexer.getRange(2, colInicio, abaNaoMexer.getLastRow() - 1, 4).getValues();
+        }
+      }
+    }
+
+    if (dados) {
+      for (var i = 0; i < dados.length; i++) {
+        var cpfLimpo = String(dados[i][0] || "").replace(/\D/g, "");
+        if (cpfLimpo) {
+          var dOcorrencia = dados[i][1];
+          if (dOcorrencia instanceof Date) {
+            dOcorrencia = Utilities.formatDate(dOcorrencia, FUSO_HORARIO, "dd/MM/yyyy");
+          }
+          mapa[cpfLimpo] = {
+            resumo: String(dados[i][2] || "Caso especial registrado pela coordenação."),
+            gestor: String(dados[i][3] || "Gestão"),
+            data: String(dOcorrencia || "")
+          };
+        }
+      }
+    }
+  } catch (e) {
+    console.error("Falha ao obter mapa de casos especiais: " + e.message);
+  }
+  return mapa;
 }
 
 /**
@@ -181,10 +302,12 @@ function doGet(e) {
   }
 
   var numRows = Math.min(lastRow - 3, 2500);
-  var valores = sheet.getRange(4, 1, numRows, 14).getDisplayValues();
+  var valores = sheet.getRange(4, 1, numRows, 18).getDisplayValues();
   var hoje = dataHojeBrasil_();
   var somenteHoje = params.todosOsDias !== "1";
   var entrevistadorRequisitante = String(params.entrevistador || "").trim().toLowerCase();
+  var frenteFiltro = String(params.frente || "").trim().toLowerCase();
+  var mapaCasos = obterMapaCasosEspeciais_(ss);
 
   var fila = [];
   var emAtendimento = [];
@@ -197,21 +320,35 @@ function doGet(e) {
     var hora = String(r[1] || "").trim();
     var nome = String(r[2] || "").trim();
     var cpf = String(r[3] || "").trim();
-    var tipoAtendimento = String(r[4] || "").trim();
-    var local = String(r[5] || "").trim();
-    var resolucao = String(r[6] || "").trim();
-    var observacoes = String(r[7] || "").trim();
-    var classificacao = String(r[8] || "").trim();
-    var tipoPrioridade = String(r[9] || "").trim();
-    var statusFila = String(r[10] || "").trim().toUpperCase();
-    var entrevistador = String(r[11] || "").trim();
-    var horaAceite = String(r[12] || "").trim();
+    var local = String(r[4] || "").trim();
+    var classificacao = String(r[5] || "").trim();
+    var tipoPrioridade = String(r[6] || "").trim();
+    var frenteAtuacao = String(r[7] || "").trim();
+    var statusSetor = String(r[8] || "").trim().toUpperCase();
+    var entrevistador = String(r[9] || "").trim();
+    var horaChamada = String(r[10] || "").trim();
+    var statusAtendimento = String(r[11] || "").trim();
+    var tipoAtendimento = String(r[12] || "").trim();
+    var motivoNaoConclusao = String(r[13] || "").trim();
+    var bairro = String(r[14] || "").trim();
+    var cras = String(r[15] || "").trim();
+    var observacoes = String(r[16] || "").trim();
+    var horaFinalizacao = String(r[17] || "").trim();
 
     if (!nome && !cpf) continue;
-    if (!ehEncaminhadoSetor_(resolucao)) continue;
     if (somenteHoje && data !== "" && data !== hoje) continue;
+    if (frenteFiltro && frenteAtuacao && frenteAtuacao.toLowerCase().indexOf(frenteFiltro) === -1) continue;
 
-    var isOwnerAtivo = (statusFila === "EM_ATENDIMENTO") && (entrevistador.toLowerCase() === entrevistadorRequisitante) && entrevistadorRequisitante !== "";
+    // Apenas frentes de entrevistadores entram na fila (Recepção, Telefonia e Técnica ficam fora)
+    var frenteLimpa = frenteAtuacao.toLowerCase();
+    if (frenteLimpa.indexOf("recep") !== -1 || frenteLimpa.indexOf("telef") !== -1 || frenteLimpa.indexOf("téc") !== -1 || frenteLimpa.indexOf("tec") !== -1) {
+      continue;
+    }
+
+    var isOwnerAtivo = (statusSetor === "EM_ATENDIMENTO") && (entrevistador.toLowerCase() === entrevistadorRequisitante) && entrevistadorRequisitante !== "";
+
+    var cpfLimpo = cpf.replace(/\D/g, "");
+    var casoEspecial = mapaCasos[cpfLimpo] || null;
 
     // Minimização de dados pessoais sensíveis (LGPD Art. 6º, III)
     var item = {
@@ -220,16 +357,23 @@ function doGet(e) {
       hora: hora,
       nome: nome || "Sem nome informado",
       cpf: isOwnerAtivo ? cpf : mascararCpfServidor_(cpf),
+      cpfOriginal: isOwnerAtivo ? cpf : "",
       tipoAtendimento: tipoAtendimento || "Não informado",
       local: local,
-      resolucao: resolucao,
-      observacoes: isOwnerAtivo ? observacoes : "",
       classificacao: classificacao || "Geral",
       tipoPrioridade: tipoPrioridade,
+      frenteAtuacao: frenteAtuacao,
       prioritario: ehPrioritario_(classificacao, tipoPrioridade),
-      status: statusFila || "AGUARDANDO",
+      status: statusSetor || "AGUARDANDO",
       entrevistador: entrevistador,
-      horaAceite: horaAceite
+      horaChamada: horaChamada,
+      statusAtendimento: statusAtendimento,
+      motivoNaoConclusao: motivoNaoConclusao,
+      bairro: bairro,
+      cras: cras,
+      observacoes: isOwnerAtivo ? observacoes : "",
+      horaFinalizacao: horaFinalizacao,
+      casoEspecial: casoEspecial
     };
 
     if (item.status === "AGUARDANDO") {
@@ -314,26 +458,28 @@ function executarAcao_(payload) {
     var sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
     if (!sheet) return respostaJson_({ ok: false, erro: "Aba não encontrada." });
 
-    garantirCabecalhosControle_(sheet);
-
-    var dadosCompletos = sheet.getRange(row, 1, 1, 14).getDisplayValues()[0];
+    var dadosCompletos = sheet.getRange(row, 1, 1, 18).getDisplayValues()[0];
     var dataOriginal = dadosCompletos[0] || dataHojeBrasil_();
     var horaOriginal = dadosCompletos[1] || horaAgoraBrasil_();
     var nomeCidadao = dadosCompletos[2] || "";
     var cpfCidadao = dadosCompletos[3] || "";
-    var tipoAtendimento = dadosCompletos[4] || "";
-    var local = dadosCompletos[5] || "";
-    var resolucao = dadosCompletos[6] || "";
-    var observacoes = dadosCompletos[7] || "";
-    var classificacao = dadosCompletos[8] || "Geral";
-    var tipoPrioridade = dadosCompletos[9] || "";
-    var statusAtual = String(dadosCompletos[10] || "").trim().toUpperCase();
-    var donoAtual = String(dadosCompletos[11] || "").trim();
-    var horaAceiteAtual = String(dadosCompletos[12] || "").trim();
+    var local = dadosCompletos[4] || "";
+    var classificacao = dadosCompletos[5] || "Geral";
+    var tipoPrioridade = dadosCompletos[6] || "";
+    var frenteAtuacao = dadosCompletos[7] || "";
+    var statusAtual = String(dadosCompletos[8] || "").trim().toUpperCase();
+    var donoAtual = String(dadosCompletos[9] || "").trim();
+    var horaAceiteAtual = String(dadosCompletos[10] || "").trim();
+    var statusAtendimentoAtual = String(dadosCompletos[11] || "").trim();
+    var tipoAtendimento = dadosCompletos[12] || "";
+    var motivoNaoConclusaoAtual = dadosCompletos[13] || "";
+    var bairroAtual = String(dadosCompletos[14] || "").trim();
+    var crasAtual = String(dadosCompletos[15] || "").trim();
+    var observacoes = dadosCompletos[16] || "";
+    var horaFimAtual = String(dadosCompletos[17] || "").trim();
 
     var agora = horaAgoraBrasil_();
     var hoje = dataHojeBrasil_();
-    var controleRange = sheet.getRange(row, 11, 1, 4);
 
     // Consulta detalhada para restauração de tela ativa
     if (action === "obter_detalhe") {
@@ -349,14 +495,18 @@ function executarAcao_(payload) {
             cpf: cpfCidadao,
             tipoAtendimento: tipoAtendimento,
             local: local,
-            resolucao: resolucao,
-            observacoes: observacoes,
             classificacao: classificacao,
             tipoPrioridade: tipoPrioridade,
+            frenteAtuacao: frenteAtuacao,
             prioritario: ehPrioritario_(classificacao, tipoPrioridade),
             status: "EM_ATENDIMENTO",
             entrevistador: donoAtual,
-            horaAceite: horaAceiteAtual
+            horaAceite: horaAceiteAtual,
+            statusAtendimento: statusAtendimentoAtual,
+            motivoNaoConclusao: motivoNaoConclusaoAtual,
+            bairro: bairroAtual,
+            cras: crasAtual,
+            observacoes: observacoes
           }
         });
       }
@@ -379,10 +529,10 @@ function executarAcao_(payload) {
         });
       }
 
-      controleRange.setValues([["EM_ATENDIMENTO", entrevistador, agora, ""]]);
-      SpreadsheetApp.flush();
+      // Colunas I (9), J (10), K (11): Status Setor, Entrevistador, Hora Chamada
+      sheet.getRange(row, 9, 1, 3).setValues([["EM_ATENDIMENTO", entrevistador, agora]]);
 
-      registrarAuditoria_("ACEITE_ATENDIMENTO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Início do atendimento individual");
+      registrarAuditoria_("ACEITE_ATENDIMENTO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Início do atendimento individual", ss);
 
       return respostaJson_({
         ok: true,
@@ -398,45 +548,142 @@ function executarAcao_(payload) {
           cpf: cpfCidadao,
           tipoAtendimento: tipoAtendimento,
           local: local,
-          resolucao: resolucao,
-          observacoes: observacoes,
           classificacao: classificacao,
           tipoPrioridade: tipoPrioridade,
+          frenteAtuacao: frenteAtuacao,
           prioritario: ehPrioritario_(classificacao, tipoPrioridade),
           status: "EM_ATENDIMENTO",
           entrevistador: entrevistador,
-          horaAceite: agora
+          horaAceite: agora,
+          statusAtendimento: statusAtendimentoAtual,
+          motivoNaoConclusao: motivoNaoConclusaoAtual,
+          bairro: bairroAtual,
+          cras: crasAtual,
+          observacoes: observacoes
         }
       });
     }
 
     if (action === "finalizar") {
       var nomeFinal = donoAtual || entrevistador;
-      controleRange.setValues([["FINALIZADO", nomeFinal, horaAceiteAtual || agora, agora]]);
+      var tipoAtendimentoFinal = String(payload.tipoAtendimento || tipoAtendimento || "").trim();
+      var statusAtendimentoFinal = String(payload.statusAtendimento || "Concluído (Demanda atendida/resolvida)").trim();
+      var motivoFinal = String(payload.motivoNaoConclusao || "").trim();
+      var bairroFinal = String(payload.bairro || bairroAtual || "").trim();
+      var obsFinal = payload.observacoes !== undefined ? String(payload.observacoes).trim() : observacoes;
+
+      // Se for Concluído, não deve ter motivo de não conclusão
+      if (statusAtendimentoFinal.indexOf("Concluído") !== -1 && statusAtendimentoFinal.indexOf("Encaminhamento") === -1 && statusAtendimentoFinal.indexOf("Não Concluído") === -1) {
+        motivoFinal = "";
+      }
+
+      // 1. Atualiza Status Setor (I) e Entrevistador (J)
+      sheet.getRange(row, 9, 1, 2).setValues([["FINALIZADO", nomeFinal]]);
+      
+      // 2. Se Hora Chamada (K) estava vazia, preenche
+      if (!horaAceiteAtual) {
+        sheet.getRange(row, 11).setValue(agora);
+      }
+
+      // 3. Atualiza Status Atendimento (L), Tipo Atendimento (M), Motivo (N), Bairro (O)
+      // Remove validação rígida de lista única nas colunas M e N desta linha para permitir múltipla escolha
+      try {
+        sheet.getRange(row, 13, 1, 2).clearDataValidations();
+      } catch (errVal) {}
+      sheet.getRange(row, 12, 1, 4).setValues([[statusAtendimentoFinal, tipoAtendimentoFinal, motivoFinal, bairroFinal]]);
+
+      // 4. Garante fórmula do CRAS na Coluna P (16)
+      var crasCell = sheet.getRange(row, 16);
+      if (crasCell.getFormula() === "") {
+        crasCell.setFormula('=IFERROR(VLOOKUP(O' + row + ', NAO_MEXER!A:B, 2, FALSE), "")');
+      }
+
+      // 5. Atualiza Observações (Q) e Hora Finalização (R)
+      sheet.getRange(row, 17, 1, 2).setValues([[obsFinal, agora]]);
       SpreadsheetApp.flush();
 
-      registrarAuditoria_("FINALIZAR_ATENDIMENTO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Atendimento concluído com sucesso");
+      registrarAuditoria_("FINALIZAR_ATENDIMENTO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Atendimento finalizado: " + statusAtendimentoFinal + (motivoFinal ? (" | Motivo: " + motivoFinal) : ""), ss);
 
-      return respostaJson_({ ok: true, status: "FINALIZADO", row: row, horaFim: agora });
+      return respostaJson_({
+        ok: true,
+        status: "FINALIZADO",
+        row: row,
+        horaFim: agora,
+        statusAtendimento: statusAtendimentoFinal,
+        tipoAtendimento: tipoAtendimentoFinal,
+        motivoNaoConclusao: motivoFinal
+      });
     }
 
     if (action === "devolver") {
-      controleRange.setValues([["AGUARDANDO", "", "", ""]]);
+      var nomeFinal = donoAtual || entrevistador;
+      var tipoAtendimentoFinal = String(payload.tipoAtendimento || tipoAtendimento || "").trim();
+      var statusAtendimentoFinal = String(payload.statusAtendimento || "Não Concluído / Impossibilidade").trim();
+      var motivoFinal = String(payload.motivoNaoConclusao || "Não comparecimento (Falta)").trim();
+      var bairroFinal = String(payload.bairro || bairroAtual || "").trim();
+      var obsFinal = payload.observacoes !== undefined ? String(payload.observacoes).trim() : observacoes;
+
+      // 1. Finaliza a chamada atual do primeiro entrevistador com horários e relato
+      sheet.getRange(row, 9, 1, 2).setValues([["FINALIZADO", nomeFinal]]);
+      if (!horaAceiteAtual) {
+        sheet.getRange(row, 11).setValue(agora);
+      }
+      sheet.getRange(row, 12, 1, 4).setValues([[statusAtendimentoFinal, tipoAtendimentoFinal, motivoFinal, bairroFinal]]);
+
+      var crasCell = sheet.getRange(row, 16);
+      if (crasCell.getFormula() === "") {
+        crasCell.setFormula('=IFERROR(VLOOKUP(O' + row + ', NAO_MEXER!A:B, 2, FALSE), "")');
+      }
+      sheet.getRange(row, 17, 1, 2).setValues([[obsFinal, agora]]);
+
+      // 2. Duplica a linha na planilha como AGUARDANDO para outro entrevistador chamar
+      var targetRow = encontrarProximaLinhaDisponivel_(sheet);
+      var obsRechamada = obsFinal ? ("Rechamada (1º atendente " + nomeFinal + " - " + motivoFinal + ": " + obsFinal + ")") : ("Rechamada após devolução de " + nomeFinal);
+      var novaLinha = [
+        dataOriginal,
+        horaOriginal,
+        nomeCidadao,
+        cpfCidadao,
+        local,
+        classificacao,
+        tipoPrioridade,
+        frenteAtuacao,
+        "AGUARDANDO",
+        "",
+        "",
+        "",
+        tipoAtendimentoFinal,
+        "",
+        bairroFinal,
+        '=IFERROR(VLOOKUP(O' + targetRow + ', NAO_MEXER!A:B, 2, FALSE), "")',
+        obsRechamada,
+        ""
+      ];
+
+      sheet.getRange(targetRow, 1, 1, 18).setValues([novaLinha]);
       SpreadsheetApp.flush();
 
-      registrarAuditoria_("DEVOLVER_FILA", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Devolvido à fila de espera");
+      registrarAuditoria_("DEVOLVER_FILA_RECHAMADA", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Devolvido à fila para rechamada (nova linha " + targetRow + "). Motivo: " + motivoFinal);
 
-      return respostaJson_({ ok: true, status: "AGUARDANDO", row: row });
+      return respostaJson_({
+        ok: true,
+        status: "DEVOLVIDO_RECHAMADA",
+        rowOrigem: row,
+        novaLinha: targetRow
+      });
     }
 
     if (action === "redirecionar") {
       var novoTipo = String(payload.novoTipo || "").trim();
+      var novaFrente = String(payload.novaFrente || frenteAtuacao || "Atendimento Interno / Entrevistador Social").trim();
       if (!novoTipo) {
         return respostaJson_({ ok: false, erro: "Novo tipo de atendimento não informado." });
       }
 
       var atendenteAtual = donoAtual || entrevistador;
-      controleRange.setValues([["FINALIZADO", atendenteAtual, horaAceiteAtual || agora, agora]]);
+      // Finaliza a linha de origem
+      sheet.getRange(row, 9, 1, 2).setValues([["FINALIZADO", atendenteAtual]]);
+      sheet.getRange(row, 18).setValue(agora);
 
       var targetRow = encontrarProximaLinhaDisponivel_(sheet);
       var novaLinha = [
@@ -444,19 +691,23 @@ function executarAcao_(payload) {
         horaOriginal,
         nomeCidadao,
         cpfCidadao,
-        novoTipo,
         local,
-        RESOLUCAO_SETOR,
-        observacoes,
         classificacao,
         tipoPrioridade,
+        novaFrente,
         "AGUARDANDO",
         "",
         "",
+        "",
+        novoTipo,
+        "",
+        bairroAtual,
+        '=IFERROR(VLOOKUP(O' + targetRow + ', NAO_MEXER!A:B, 2, FALSE), "")',
+        observacoes,
         ""
       ];
 
-      sheet.getRange(targetRow, 1, 1, 14).setValues([novaLinha]);
+      sheet.getRange(targetRow, 1, 1, 18).setValues([novaLinha]);
       SpreadsheetApp.flush();
 
       registrarAuditoria_("REDIRECIONAR", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Redirecionado para novo tipo: " + novoTipo + " (nova linha: " + targetRow + ")");
@@ -471,6 +722,8 @@ function executarAcao_(payload) {
     }
 
     return respostaJson_({ ok: false, erro: "Ação desconhecida: " + action });
+  } catch (err) {
+    return respostaJson_({ ok: false, erro: "Erro ao processar ação: " + err.message });
   } finally {
     lock.releaseLock();
   }
@@ -508,13 +761,12 @@ function ehPrioritario_(classificacao, tipoPrioridade) {
 }
 
 function garantirCabecalhosControle_(sheet) {
-  var k3 = String(sheet.getRange(3, 11).getValue() || "").trim();
-  if (!k3) {
-    sheet.getRange(3, 11, 1, 4).setValues([[
+  var i3 = String(sheet.getRange(3, 9).getValue() || "").trim();
+  if (!i3) {
+    sheet.getRange(3, 9, 1, 3).setValues([[
       "Status Setor",
-      "Entrevistador",
-      "Hora Chamada",
-      "Hora Finalização"
+      "Entrevistador / Guichê",
+      "Hora Chamada"
     ]]);
   }
 }

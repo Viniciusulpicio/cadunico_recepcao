@@ -160,14 +160,28 @@
     .posto-select {
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 0.4rem 0.75rem;
+      padding: 0.45rem 2.2rem 0.45rem 0.85rem;
       font-family: var(--font-sans);
-      font-size: 0.84rem;
-      font-weight: 600;
+      font-size: 0.86rem;
+      font-weight: 700;
       color: var(--text);
-      background: var(--surface);
+      background-color: var(--surface);
       cursor: pointer;
       outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231351B4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.65rem center;
+      background-size: 1rem;
+      min-height: 38px;
+      position: relative;
+      z-index: 10;
+    }
+
+    .posto-select:hover {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(19, 81, 180, 0.1);
     }
 
     .posto-select:focus {
@@ -295,6 +309,30 @@
       padding: 0.15rem 0.45rem;
       border-radius: 4px;
       vertical-align: middle;
+    }
+
+    .tag-frente-cadastro {
+      background: #F1F5F9;
+      color: #475569;
+      border: 1px solid #CBD5E1;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      display: inline-block;
+      line-height: 1.3;
+    }
+
+    .tag-frente-rapido {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      display: inline-block;
+      line-height: 1.3;
     }
 
     .col-cpf {
@@ -800,8 +838,8 @@
               <th>Hora</th>
               <th>Nome do RUF</th>
               <th>CPF</th>
-              <th>Tipo de Atendimento</th>
-              <th>Resolução do Atendimento</th>
+              <th>Frente de Atuação</th>
+              <th>Local</th>
               <th></th>
             </tr>
           </thead>
@@ -823,6 +861,13 @@
           <button type="button" class="btn-copy" id="btnCopyFichaNome" title="Copiar nome do cidadão">Copiar Nome</button>
         </div>
 
+        <div id="fichaAlertaCasoEspecialWrap" style="display: none; background: #FEF2F2; border-left: 4px solid #DC2626; border-radius: 6px; padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
+          <div style="font-weight: 700; color: #DC2626; font-size: 0.88rem; display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.35rem;">
+            ⚠️ ALERTA DA COORDENAÇÃO — ATENDIMENTO ESPECIAL / BLOQUEIO
+          </div>
+          <div style="font-size: 0.84rem; color: #991B1B; line-height: 1.45;" id="fichaAlertaCasoEspecialTexto">—</div>
+        </div>
+
         <div class="ficha-rows">
           <div class="ficha-col-cpf">
             <div class="field-label">CPF</div>
@@ -839,12 +884,12 @@
           </div>
 
           <div>
-            <div class="field-label">Tipo de Atendimento</div>
+            <div class="field-label">Frente de Atuação</div>
             <div class="field-val" id="fichaTipoAtendimento">—</div>
           </div>
 
           <div>
-            <div class="field-label">Resolução do Atendimento</div>
+            <div class="field-label">Local / Posto</div>
             <div class="field-val" id="fichaResolucao">—</div>
           </div>
 
@@ -893,8 +938,39 @@
       </p>
 
       <div style="margin-bottom: 0.75rem;">
-        <label class="field-label" for="inputTcmsNome">Nome Completo do Servidor / Entrevistador *</label>
-        <input type="text" class="modal-input" id="inputTcmsNome" placeholder="Ex: Maria Aparecida da Silva" maxlength="60" required>
+        <label class="field-label" for="inputTcmsNome">Nome do Servidor / Entrevistador Autorizado *</label>
+        <select class="modal-input" id="inputTcmsNome" style="cursor: pointer; font-weight: 600; font-family: var(--font-sans); font-size: 0.88rem;" required>
+          <option value="">Selecione seu nome da lista...</option>
+          <optgroup label="Entrevistadores CadÚnico">
+            <option value="Amanda da Conceição Aniceto Aires">Amanda da Conceição Aniceto Aires</option>
+            <option value="Camila Graziela Costa Maciel">Camila Graziela Costa Maciel</option>
+            <option value="Camila Helena Lopes Pais Tenório">Camila Helena Lopes Pais Tenório</option>
+            <option value="Cauã Lucas Lolasso da Silva">Cauã Lucas Lolasso da Silva</option>
+            <option value="Debora de Oliveira Gomes">Debora de Oliveira Gomes</option>
+            <option value="Flavia Zafra Rodrigues">Flavia Zafra Rodrigues</option>
+            <option value="Flavio Casagrande">Flavio Casagrande</option>
+            <option value="Giovana Martins Coelho">Giovana Martins Coelho</option>
+            <option value="Igor Alexsander Reis Alves">Igor Alexsander Reis Alves</option>
+            <option value="Isabella da Silva Oliveira">Isabella da Silva Oliveira</option>
+            <option value="Janaina Bandeira dos Santos Tanaka">Janaina Bandeira dos Santos Tanaka</option>
+            <option value="Jefferson Gomes de Oliveira">Jefferson Gomes de Oliveira</option>
+            <option value="Jose Renato Baldinoti Magaloti">Jose Renato Baldinoti Magaloti</option>
+            <option value="Kathleen Luiz Ribeiro">Kathleen Luiz Ribeiro</option>
+            <option value="Kelvin Carneiro Gomes">Kelvin Carneiro Gomes</option>
+            <option value="Laiane Massaroti">Laiane Massaroti</option>
+            <option value="Luciana Rodrigues Cordeiro">Luciana Rodrigues Cordeiro</option>
+            <option value="Lucilene Gonçalves Domingues Vaz">Lucilene Gonçalves Domingues Vaz</option>
+            <option value="Maria Teresa Perinetti Fenille">Maria Teresa Perinetti Fenille</option>
+            <option value="Patricia Regina Marinheiro dos Santos">Patricia Regina Marinheiro dos Santos</option>
+            <option value="Paulo Henrique Araujo Pereira">Paulo Henrique Araujo Pereira</option>
+            <option value="Renan Francisco Paiola">Renan Francisco Paiola</option>
+            <option value="Sara Gabrielle Francisco de Souza">Sara Gabrielle Francisco de Souza</option>
+            <option value="Stefanie Caroline Ferreira Teles">Stefanie Caroline Ferreira Teles</option>
+            <option value="Thaina Martins da Silva">Thaina Martins da Silva</option>
+            <option value="Vinicius Lima Sulpicio">Vinicius Lima Sulpicio</option>
+          </optgroup>
+          <option value="Outro">Outro (Digitar manualmente)</option>
+        </select>
       </div>
 
       <div style="margin-bottom: 0.75rem;">
@@ -1074,6 +1150,85 @@
     </div>
   </div>
 
+  <!-- Modal Finalizar Atendimento (com múltipla escolha de Atendimento e Motivo) -->
+  <div class="modal-backdrop" id="modalFinalizarAtendimento">
+    <div class="modal-box" style="max-width: 580px; max-height: 92vh; overflow-y: auto;">
+      <div style="font-size:0.75rem; text-transform:uppercase; font-weight:700; color:var(--blue); margin-bottom:0.25rem;">
+        Conclusão do Atendimento
+      </div>
+      <h3 style="font-size: 1.25rem; margin-bottom: 0.35rem;">Finalizar Atendimento</h3>
+      <div id="modalFinalizarResumoCidadao" style="color: var(--muted); margin-bottom: 1rem; font-size: 0.85rem; line-height: 1.4; padding: 0.6rem 0.85rem; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;">
+        <!-- Preenchido dinamicamente via JS -->
+      </div>
+
+      <!-- 1. Status do Atendimento -->
+      <div style="margin-bottom: 1rem;">
+        <label class="field-label" for="selectFinalizarStatus">1. Status do Atendimento *</label>
+        <select id="selectFinalizarStatus" class="modal-input" style="font-family: var(--font-sans); font-weight: 600; cursor: pointer; margin-bottom: 0;">
+          <option value="" disabled selected>Selecione o status do atendimento...</option>
+          <option value="Concluído (Demanda atendida/resolvida)">Concluído (Demanda atendida/resolvida)</option>
+          <option value="Concluído com Encaminhamento">Concluído com Encaminhamento</option>
+          <option value="Em Andamento / Parcialmente Realizado">Em Andamento / Parcialmente Realizado</option>
+          <option value="Não Concluído / Impossibilidade">Não Concluído / Impossibilidade</option>
+          <option value="Cancelado">Cancelado</option>
+        </select>
+      </div>
+
+      <!-- 2. Tipos de Atendimento Realizados (Múltipla Escolha) -->
+      <div style="margin-bottom: 1rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+          <label class="field-label" style="margin-bottom:0;">2. Tipo(s) de Atendimento Realizado * <span style="color:var(--muted); font-weight:normal;">(selecione 1 ou mais)</span></label>
+          <span id="contagemTiposSelecionados" style="font-size:0.75rem; font-weight:700; color:var(--blue);">0 selecionados</span>
+        </div>
+        <div id="containerTiposAtendimento" style="max-height: 175px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; background: #FAFBFD; display: flex; flex-direction: column; gap: 0.35rem;">
+          <!-- Checkboxes preenchidas dinamicamente via JS -->
+        </div>
+      </div>
+
+      <!-- 3. Motivos da Não Conclusão (Múltipla Escolha) -->
+      <div id="secaoFinalizarMotivo" style="display: none; margin-bottom: 1rem; padding: 0.75rem; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+          <label class="field-label" style="color: #991B1B; margin-bottom:0;">
+            Motivo(s) da Não Conclusão / Pendência * <span style="font-weight:normal;">(selecione 1 ou mais)</span>
+          </label>
+          <span id="contagemMotivosSelecionados" style="font-size:0.75rem; font-weight:700; color:#DC2626;">0 selecionados</span>
+        </div>
+        <div id="containerMotivosNaoConclusao" style="max-height: 150px; overflow-y: auto; border: 1px solid #FCA5A5; border-radius: 6px; padding: 0.5rem; background: #FFF; display: flex; flex-direction: column; gap: 0.35rem;">
+          <!-- Checkboxes preenchidas dinamicamente via JS -->
+        </div>
+      </div>
+
+      <!-- 4. Território de Referência / Bairro -->
+      <div style="margin-bottom: 1rem;">
+        <label class="field-label" for="selectFinalizarBairro">3. Território de Referência / Bairro *</label>
+        <select id="selectFinalizarBairro" class="modal-input" style="font-family: var(--font-sans); cursor: pointer; margin-bottom: 0;">
+          <option value="" disabled selected>Selecione o bairro...</option>
+          <option value="Rosa Modelli">Rosa Modelli (CRAS Rosa Modelli)</option>
+          <option value="Teotônio Vilela">Teotônio Vilela (CRAS Teotônio Vilela)</option>
+          <option value="Centro">Centro (CRAS Rosa Modelli)</option>
+          <option value="Jardim das Flores">Jardim das Flores (CRAS Rosa Modelli)</option>
+          <option value="Vila Nova">Vila Nova (CRAS Teotônio Vilela)</option>
+          <option value="Parque Industrial">Parque Industrial (CRAS Teotônio Vilela)</option>
+          <option value="São José">São José (CRAS Rosa Modelli)</option>
+          <option value="Santa Cruz">Santa Cruz (CRAS Teotônio Vilela)</option>
+          <option value="Zona Rural">Zona Rural (Unidade Central)</option>
+        </select>
+        <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.25rem;">O CRAS de referência é vinculado automaticamente na planilha.</div>
+      </div>
+
+      <!-- 5. Observações Complementares (Opcional) -->
+      <div style="margin-bottom: 1.25rem;">
+        <label class="field-label" for="txtFinalizarObservacoes">Observações Complementares (Opcional)</label>
+        <textarea id="txtFinalizarObservacoes" class="modal-input" rows="2" style="font-family: var(--font-sans); margin-bottom: 0; resize: vertical;" placeholder="Observações adicionais para a planilha..."></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="btnCancelarFinalizacao">Cancelar</button>
+        <button type="button" class="btn-accept" id="btnConfirmarFinalizacao">Confirmar e Finalizar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toastMsg">Copiado</div>
 
   <script>
@@ -1112,19 +1267,23 @@
 
     function carregarPostosUrlsSalvos() {
       const defaults = {
-        central: "https://script.google.com/macros/s/AKfycbw0rpdaJH1ot4jtUEj-4INmcmmfxJoRhEVB88xDkZkTiMg_A-nv6Ir5CqD4uW4JNySk/exec",
-        teotonio: "https://script.google.com/macros/s/AKfycbysCultDKUc2fKCQJmiin6qxsMt4WQ9TOZMAxVjpKdH0s5iElGNbHxSNJ-UqbYajcvraQ/exec",
-        rosa_modelli: "https://script.google.com/macros/s/AKfycbzvc4AiVbzsRhNy1sRn7tGzrTzTpueMNg3ATEYmGUV53-46XiVDoIkNIvTQ7Bu-1rPc6A/exec"
+        central: "https://script.google.com/macros/s/AKfycbzJawXGGhuVFJdtzhhz1KkPmKFvY-n0l07tP61kw8bSHYI8CSGJNraejjE1sFtCmofWZg/exec",
+        teotonio: "https://script.google.com/macros/s/AKfycby5lb-N6ywj2Q1q6obiit6imkwoYjIqnJG2bF9m9a4HyPWxN-gW77n3_5mhd5kp5gQD8Q/exec",
+        rosa_modelli: "https://script.google.com/macros/s/AKfycbx08pMDoqjOmnv5XrCD9MXtX3dkIgarDveEmj4nI314AktlNJRKjxPK_823yhkRDVCZ/exec"
       };
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.POSTOS_URLS);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object") {
+            const urlCentralAntiga = "AKfycbw0rpdaJH1ot4jtUEj-4INmcmmfxJoRhEVB88xDkZkTiMg_A-nv6Ir5CqD4uW4JNySk";
+            const urlTeotonioAntiga = "AKfycbysCultDKUc2fKCQJmiin6qxsMt4WQ9TOZMAxVjpKdH0s5iElGNbHxSNJ-UqbYajcvraQ";
+            const urlRosaAntiga = "AKfycbzvc4AiVbzsRhNy1sRn7tGzrTzTpueMNg3ATEYmGUV53-46XiVDoIkNIvTQ7Bu-1rPc6A";
+
             return {
-              central: parsed.central || defaults.central,
-              teotonio: parsed.teotonio || defaults.teotonio,
-              rosa_modelli: parsed.rosa_modelli || defaults.rosa_modelli
+              central: (parsed.central && !parsed.central.includes(urlCentralAntiga)) ? parsed.central : defaults.central,
+              teotonio: (parsed.teotonio && !parsed.teotonio.includes(urlTeotonioAntiga)) ? parsed.teotonio : defaults.teotonio,
+              rosa_modelli: (parsed.rosa_modelli && !parsed.rosa_modelli.includes(urlRosaAntiga)) ? parsed.rosa_modelli : defaults.rosa_modelli
             };
           }
         }
@@ -1143,7 +1302,7 @@
       planilhaNome: "",
       entrevistador: localStorage.getItem(STORAGE_KEYS.INTERVIEWER) || "",
       matricula: localStorage.getItem(STORAGE_KEYS.MATRICULA) || "",
-      tokenPosto: localStorage.getItem(STORAGE_KEYS.TOKEN_POSTO) || "",
+      tokenPosto: localStorage.getItem(STORAGE_KEYS.TOKEN_POSTO) || "CADUNICO_FILA_2026",
       tcmsAceito: localStorage.getItem(STORAGE_KEYS.TCMS_ACEITO) === "true",
       activeFicha: carregarFichaSalva(),
       revelarCpfFicha: false,
@@ -1267,6 +1426,8 @@
     const elFichaHora = document.getElementById("fichaHora");
     const elFichaTipoAtendimento = document.getElementById("fichaTipoAtendimento");
     const elFichaResolucao = document.getElementById("fichaResolucao");
+    const elFichaAlertaCasoEspecialWrap = document.getElementById("fichaAlertaCasoEspecialWrap");
+    const elFichaAlertaCasoEspecialTexto = document.getElementById("fichaAlertaCasoEspecialTexto");
     const elFichaObsWrap = document.getElementById("fichaObsWrap");
     const elFichaObsTexto = document.getElementById("fichaObsTexto");
     const elBtnFinalizar = document.getElementById("btnFinalizarAtendimento");
@@ -1293,6 +1454,55 @@
     const elBtnCancelarDevolucao = document.getElementById("btnCancelarDevolucao");
     const elBtnConfirmarDevolucao = document.getElementById("btnConfirmarDevolucao");
 
+    const LISTA_TIPOS_ATENDIMENTO = [
+      "Inclusão Cadastral",
+      "Atualização Cadastral",
+      "Exclusão da Família",
+      "Solicitação de Administração do Bolsa Família",
+      "Solicitação de Desligamento Voluntário PBF",
+      "Emissão de Comprovante do Cadastro Único",
+      "Emissão da Carteira da Pessoa Idosa",
+      "Informações Gerais",
+      "Encaminhamento (inclusive para outros setores ou políticas públicas)",
+      "Atendimento Telefônico",
+      "Contato Telefônico",
+      "Comunicação via WhatsApp: Resposta à Família",
+      "Comunicação via WhatsApp: Comunicado à Família",
+      "Comunicação via WhatsApp: Aviso Prévio de CD",
+      "Solicitação de Atendimento - Cadastro Domiciliar",
+      "Não Cumprimento de Condicionalidades PBF - CRAS"
+    ];
+
+    const LISTA_MOTIVOS_NAO_CONCLUSAO = [
+      "Documentação ausente ou incompleta",
+      "Pessoa atendida não é o Responsável Familiar (RF)",
+      "Família não localizada / Mudou-se",
+      "Impossibilidade de contato",
+      "Ausência de perfil / critérios de elegibilidade",
+      "Não comparecimento (Falta)",
+      "Desistência ou abandono",
+      "Recusa na prestação de informações",
+      "Pendência de Família Unipessoal",
+      "Pendência com Responsável Legal",
+      "Divergência de informações",
+      "Sistema indisponível / Instabilidade",
+      "Necessidade de validação da Gestão",
+      "Demanda fora da competência do setor"
+    ];
+
+    const elModalFinalizarAtendimento = document.getElementById("modalFinalizarAtendimento");
+    const elModalFinalizarResumoCidadao = document.getElementById("modalFinalizarResumoCidadao");
+    const elSelectFinalizarStatus = document.getElementById("selectFinalizarStatus");
+    const elContainerTiposAtendimento = document.getElementById("containerTiposAtendimento");
+    const elContagemTiposSelecionados = document.getElementById("contagemTiposSelecionados");
+    const elSecaoFinalizarMotivo = document.getElementById("secaoFinalizarMotivo");
+    const elContainerMotivosNaoConclusao = document.getElementById("containerMotivosNaoConclusao");
+    const elContagemMotivosSelecionados = document.getElementById("contagemMotivosSelecionados");
+    const elSelectFinalizarBairro = document.getElementById("selectFinalizarBairro");
+    const elTxtFinalizarObservacoes = document.getElementById("txtFinalizarObservacoes");
+    const elBtnCancelarFinalizacao = document.getElementById("btnCancelarFinalizacao");
+    const elBtnConfirmarFinalizacao = document.getElementById("btnConfirmarFinalizacao");
+
     /* Gerenciamento de Sessão e Termo de Sigilo */
     function atualizarUiOperador() {
       if (state.tcmsAceito && state.entrevistador) {
@@ -1310,7 +1520,7 @@
       if (elModalTcms.classList.contains("open") && !forcarLimpar) return;
       elInputTcmsNome.value = state.entrevistador || "";
       elInputTcmsMatricula.value = state.matricula || "";
-      elInputTcmsToken.value = "";
+      elInputTcmsToken.value = state.tokenPosto || "CADUNICO_FILA_2026";
       elCheckTcmsConcordo.checked = Boolean(state.tcmsAceito);
       elModalTcms.classList.add("open");
       setTimeout(() => {
@@ -1471,9 +1681,10 @@
 
       for (const linha of linhas) {
         const l = linha.toLowerCase();
-        const urlMatch = linha.match(/https?:\/\/[^\s",]+/);
-        const url = urlMatch ? urlMatch[0].trim() : "";
-        if (!url) continue;
+        const urlsMatch = linha.match(/https?:\/\/[^\s",]+/g);
+        if (!urlsMatch || urlsMatch.length === 0) continue;
+        // Pega a URL mais recente (última coluna / dezembro na planilha de controle)
+        const url = urlsMatch[urlsMatch.length - 1].trim();
 
         if (l.includes("central")) {
           resultado.central = url;
@@ -1524,6 +1735,7 @@
         state.apiUrl = state.postosUrls[state.postoAtivo] || "";
         localStorage.setItem(STORAGE_KEYS.API_URL, state.apiUrl);
         atualizarLabelPlanilhaAdmin();
+        buscarFila(true);
       }
     }
 
@@ -1763,7 +1975,16 @@
         }
       });
 
-      elBtnFinalizar.addEventListener("click", finalizarAtendimentoAtual);
+      elBtnFinalizar.addEventListener("click", abrirModalFinalizacao);
+      if (elBtnCancelarFinalizacao) elBtnCancelarFinalizacao.addEventListener("click", fecharModalFinalizacao);
+      if (elBtnConfirmarFinalizacao) elBtnConfirmarFinalizacao.addEventListener("click", confirmarFinalizacaoAtendimento);
+      if (elSelectFinalizarStatus) {
+        elSelectFinalizarStatus.addEventListener("change", () => {
+          const val = elSelectFinalizarStatus.value;
+          const deveMostrarMotivo = val.includes("Não Concluído") || val.includes("Cancelado") || val.includes("Em Andamento") || val.includes("Encaminhamento");
+          elSecaoFinalizarMotivo.style.display = deveMostrarMotivo ? "block" : "none";
+        });
+      }
       elBtnDevolver.addEventListener("click", abrirModalDevolucao);
 
       elBtnCancelarDevolucao.addEventListener("click", fecharModalDevolucao);
@@ -1807,7 +2028,16 @@
       for (let i = 0; i <= tentativas; i++) {
         try {
           const res = await fetch(url, { method: "GET", redirect: "follow" });
-          const resultado = await res.json();
+          const text = await res.text();
+          let resultado;
+          try {
+            resultado = JSON.parse(text);
+          } catch (jsonErr) {
+            // Se o Google Apps Script retornou uma página de erro HTML
+            const matchErro = text.match(/Exception:[^<]+/);
+            const msgErro = matchErro ? matchErro[0].replace(/&quot;/g, '"') : "Erro na validação do Apps Script (Google Sheets).";
+            return { ok: false, erro: msgErro };
+          }
           if (resultado && !resultado.ok && String(resultado.erro || "").includes("ocupado") && i < tentativas) {
             await new Promise(r => setTimeout(r, 1500));
             continue;
@@ -1922,7 +2152,8 @@
       }
 
       try {
-        const url = montarUrlEndpoint("listar");
+        const extraParam = (ehAmbienteTeste() || new URLSearchParams(window.location.search).get("todosOsDias") === "1") ? "&todosOsDias=1" : "";
+        const url = montarUrlEndpoint("listar", extraParam);
         const res = await fetch(url, { method: "GET", redirect: "follow" });
         const data = await res.json();
 
@@ -1954,7 +2185,13 @@
       }
 
       let lista = Array.isArray(data.fila) ? data.fila : [];
-      if (lista.length === 0 && ehAmbienteTeste()) {
+      // Apenas frentes de entrevistadores entram na fila do setor
+      lista = lista.filter(item => {
+        const f = (item.frenteAtuacao || "").toLowerCase();
+        return f.indexOf("recep") === -1 && f.indexOf("telef") === -1 && f.indexOf("téc") === -1 && f.indexOf("tec") === -1;
+      });
+
+      if (lista.length === 0 && !state.apiUrl && ehAmbienteTeste()) {
         lista = [...filaMockAtiva];
       }
       lista.sort((a, b) => a.row - b.row);
@@ -2038,18 +2275,31 @@
           ? `<span class="tag-prio">${escaparHtml(item.tipoPrioridade || "Prioritário")}</span>`
           : "";
 
+        const f = (item.frenteAtuacao || item.tipoAtendimento || "").toLowerCase();
+        const textoFrente = item.frenteAtuacao || item.tipoAtendimento || "Atendimento";
+        const tagFrente = (f.includes("rápido") || f.includes("rapido") || f.includes("dúvida") || f.includes("duvida"))
+          ? `<span class="tag-frente-rapido">${escaparHtml(textoFrente)}</span>`
+          : `<span class="tag-frente-cadastro">${escaparHtml(textoFrente)}</span>`;
+
+        const tagCasoEspecial = item.casoEspecial
+          ? `<span style="background: #FEE2E2; color: #DC2626; border: 1px solid #FCA5A5; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.4rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.2rem;" title="${escaparHtml(item.casoEspecial.resumo)}">⚠️ Caso Especial</span>`
+          : "";
+
         return `
           <tr>
             <td class="col-hora">${escaparHtml(item.hora || "--:--")}</td>
             <td class="col-nome">
-              ${escaparHtml(item.nome)}
+              <div style="font-weight: 600; color: var(--text); display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                ${escaparHtml(item.nome)}
+                ${tagCasoEspecial}
+              </div>
               ${tagPrioridade}
             </td>
             <td class="col-cpf" title="Dado mascarado para proteção de privacidade (LGPD)" onclick="mostrarAvisoProtecaoCpf()">
               ${escaparHtml(mascararCpf(item.cpf))}
             </td>
-            <td>${escaparHtml(item.tipoAtendimento)}</td>
-            <td class="col-resolucao">${escaparHtml(item.resolucao)}</td>
+            <td>${tagFrente}</td>
+            <td class="col-resolucao">${escaparHtml(item.local || item.resolucao || "--")}</td>
             <td style="text-align: right;">
               <button type="button" class="btn-accept" id="btnAccept_${item.row}" onclick="aceitarAtendimento(${item.row})">
                 Aceitar
@@ -2088,8 +2338,25 @@
       elFichaNome.textContent = ficha.nome;
       atualizarExibicaoCpfFicha();
       elFichaHora.textContent = ficha.hora || "--:--";
-      elFichaTipoAtendimento.textContent = ficha.tipoAtendimento;
-      elFichaResolucao.textContent = ficha.resolucao;
+
+      const fAtiva = (ficha.frenteAtuacao || ficha.tipoAtendimento || "").toLowerCase();
+      const textoFrenteAtiva = ficha.frenteAtuacao || ficha.tipoAtendimento || "Atendimento";
+      elFichaTipoAtendimento.innerHTML = (fAtiva.includes("rápido") || fAtiva.includes("rapido") || fAtiva.includes("dúvida") || fAtiva.includes("duvida"))
+        ? `<span class="tag-frente-rapido">${escaparHtml(textoFrenteAtiva)}</span>`
+        : `<span class="tag-frente-cadastro">${escaparHtml(textoFrenteAtiva)}</span>`;
+
+      elFichaResolucao.textContent = ficha.local || ficha.resolucao || "--";
+
+      if (ficha.casoEspecial && elFichaAlertaCasoEspecialWrap) {
+        elFichaAlertaCasoEspecialWrap.style.display = "block";
+        elFichaAlertaCasoEspecialTexto.innerHTML = `
+          <div><strong>Gestor(a) Responsável:</strong> ${escaparHtml(ficha.casoEspecial.gestor || "Gestão")} ${ficha.casoEspecial.data ? `• <strong>Data:</strong> ${escaparHtml(ficha.casoEspecial.data)}` : ""}</div>
+          <div style="margin-top: 0.35rem; font-size: 0.85rem;"><strong>Orientação:</strong> ${escaparHtml(ficha.casoEspecial.resumo)}</div>
+          <div style="margin-top: 0.45rem; font-weight: 700; color: #B91C1C;">➡️ Não realize o atendimento comum. Siga as orientações acima!</div>
+        `;
+      } else if (elFichaAlertaCasoEspecialWrap) {
+        elFichaAlertaCasoEspecialWrap.style.display = "none";
+      }
 
       if (ficha.observacoes) {
         elFichaObsWrap.style.display = "block";
@@ -2155,12 +2422,27 @@
         return;
       }
 
+      // Transição otimista instantânea (zero delay visual):
+      const horaChamadaAgora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      const fichaOtimista = {
+        ...item,
+        status: "EM_ATENDIMENTO",
+        entrevistador: state.entrevistador || "Entrevistador",
+        horaAceite: horaChamadaAgora
+      };
+
+      // Abre a ficha imediatamente e remove da lista de espera
+      state.fila = state.fila.filter(x => x.row !== rowNumber);
+      salvarFichaAtiva(fichaOtimista);
+      renderizarFila();
+      mostrarToast(`Atendimento iniciado: ${item.nome}`);
+
       try {
         const url = montarUrlEndpoint("aceitar", `&row=${encodeURIComponent(rowNumber)}`);
         const resultado = await fetchComRetry(url);
 
         if (resultado && resultado.ok) {
-          const fichaRecebida = resultado.item || item;
+          const fichaRecebida = resultado.item || fichaOtimista;
           fichaRecebida.entrevistador = state.entrevistador;
           salvarFichaAtiva(fichaRecebida);
           buscarFila(true);
@@ -2168,6 +2450,8 @@
             consultarDetalheAtivo(rowNumber);
           }
         } else {
+          // Reverte o atendimento se outro servidor já aceitou ou houve recusa da planilha
+          salvarFichaAtiva(null);
           const msgAviso = (resultado && (resultado.codigo === "JA_ACEITO" || resultado.codigo === "JA_FINALIZADO"))
             ? ((resultado && resultado.erro) || "Outro servidor já aceitou este atendimento.")
             : ((resultado && resultado.erro) || "Erro ao aceitar atendimento.");
@@ -2175,7 +2459,8 @@
           buscarFila(true);
         }
       } catch (e) {
-        mostrarToast("Erro ao aceitar atendimento. Atualizando a fila...");
+        salvarFichaAtiva(null);
+        mostrarToast("Erro de conexão ao aceitar atendimento. Atualizando a fila...", 5000, "alerta");
         buscarFila(true);
       } finally {
         if (btn) {
@@ -2185,33 +2470,139 @@
       }
     }
 
-    async function finalizarAtendimentoAtual() {
+    function abrirModalFinalizacao() {
+      if (!state.activeFicha) {
+        mostrarToast("Nenhum atendimento ativo para finalizar.", 3000, "alerta");
+        return;
+      }
+      const f = state.activeFicha;
+
+      elModalFinalizarResumoCidadao.innerHTML = `
+        <div style="font-weight: 700; color: var(--text); font-size: 0.95rem;">${escaparHtml(f.nome)}</div>
+        <div style="color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem;">
+          CPF: <strong>${escaparHtml(mascararCpf(f.cpf))}</strong> • Chegada: <strong>${escaparHtml(f.hora || "--:--")}</strong> • Frente: <strong>${escaparHtml(f.frenteAtuacao || "Atendimento")}</strong>
+        </div>
+      `;
+
+      // Inicializa em branco conforme solicitado pelo usuário
+      elSelectFinalizarStatus.value = "";
+      elSecaoFinalizarMotivo.style.display = "none";
+      if (elSelectFinalizarBairro) elSelectFinalizarBairro.value = f.bairro || "";
+      elTxtFinalizarObservacoes.value = f.observacoes || "";
+
+      // Renderiza tipos de atendimento com checkboxes SEM NENHUM MARCADO (em branco)
+      elContainerTiposAtendimento.innerHTML = LISTA_TIPOS_ATENDIMENTO.map(tipo => {
+        return `
+          <label style="display:flex; align-items:center; gap:0.55rem; padding:0.35rem 0.5rem; border-radius:4px; font-size:0.82rem; cursor:pointer; background:#FFF; border:1px solid #E2E8F0;">
+            <input type="checkbox" name="tipoAtendimentoCheck" value="${escaparHtml(tipo)}" onchange="atualizarContagemTipos()">
+            <span>${escaparHtml(tipo)}</span>
+          </label>
+        `;
+      }).join("");
+
+      // Renderiza motivos da não conclusão SEM NENHUM MARCADO (em branco)
+      elContainerMotivosNaoConclusao.innerHTML = LISTA_MOTIVOS_NAO_CONCLUSAO.map(motivo => {
+        return `
+          <label style="display:flex; align-items:center; gap:0.55rem; padding:0.35rem 0.5rem; border-radius:4px; font-size:0.82rem; cursor:pointer; background:#FFF; border:1px solid #FECACA;">
+            <input type="checkbox" name="motivoNaoConclusaoCheck" value="${escaparHtml(motivo)}" onchange="atualizarContagemMotivos()">
+            <span style="color: #991B1B;">${escaparHtml(motivo)}</span>
+          </label>
+        `;
+      }).join("");
+
+      atualizarContagemTipos();
+      atualizarContagemMotivos();
+      elBtnConfirmarFinalizacao.disabled = false;
+      elModalFinalizarAtendimento.classList.add("open");
+    }
+
+    function fecharModalFinalizacao() {
+      elModalFinalizarAtendimento.classList.remove("open");
+    }
+
+    function atualizarContagemTipos() {
+      const marcados = document.querySelectorAll("input[name='tipoAtendimentoCheck']:checked");
+      elContagemTiposSelecionados.textContent = `${marcados.length} selecionado(s)`;
+    }
+
+    function atualizarContagemMotivos() {
+      const marcados = document.querySelectorAll("input[name='motivoNaoConclusaoCheck']:checked");
+      elContagemMotivosSelecionados.textContent = `${marcados.length} selecionado(s)`;
+    }
+
+    async function confirmarFinalizacaoAtendimento() {
       if (!state.activeFicha) return;
       const rowNumber = state.activeFicha.row;
-      elBtnFinalizar.disabled = true;
+
+      const statusFinal = elSelectFinalizarStatus.value;
+      if (!statusFinal) {
+        mostrarToast("Selecione o Status do Atendimento para finalizar.", 3500, "alerta");
+        elSelectFinalizarStatus.focus();
+        return;
+      }
+
+      const marcadosTipos = Array.from(document.querySelectorAll("input[name='tipoAtendimentoCheck']:checked")).map(cb => cb.value);
+      if (marcadosTipos.length === 0) {
+        mostrarToast("Selecione pelo menos um Tipo de Atendimento Realizado.", 3500, "alerta");
+        return;
+      }
+
+      const precisaMotivo = statusFinal.includes("Não Concluído") || statusFinal.includes("Cancelado") || statusFinal.includes("Em Andamento");
+      const marcadosMotivos = Array.from(document.querySelectorAll("input[name='motivoNaoConclusaoCheck']:checked")).map(cb => cb.value);
+
+      if (precisaMotivo && marcadosMotivos.length === 0) {
+        mostrarToast("Selecione ao menos um motivo para a não conclusão.", 3500, "alerta");
+        return;
+      }
+
+      const bairroStr = elSelectFinalizarBairro ? elSelectFinalizarBairro.value.trim() : "";
+      if (!bairroStr) {
+        mostrarToast("Selecione o Território de Referência / Bairro.", 3500, "alerta");
+        elSelectFinalizarBairro.focus();
+        return;
+      }
+
+      const tiposStr = marcadosTipos.join(", ");
+      const motivosStr = marcadosMotivos.join(", ");
+      const obsStr = elTxtFinalizarObservacoes.value.trim();
+
+      elBtnConfirmarFinalizacao.disabled = true;
+      elBtnConfirmarFinalizacao.textContent = "Gravando na planilha...";
 
       if (!state.apiUrl || state.activeFicha.isMock) {
         salvarFichaAtiva(null);
-        elBtnFinalizar.disabled = false;
+        fecharModalFinalizacao();
+        elBtnConfirmarFinalizacao.disabled = false;
+        elBtnConfirmarFinalizacao.textContent = "Confirmar e Finalizar";
         buscarFila(true);
         mostrarToast("Atendimento finalizado com sucesso.");
         return;
       }
 
       try {
-        const url = montarUrlEndpoint("finalizar", `&row=${encodeURIComponent(rowNumber)}`);
+        const params = `&row=${encodeURIComponent(rowNumber)}` +
+          `&tipoAtendimento=${encodeURIComponent(tiposStr)}` +
+          `&statusAtendimento=${encodeURIComponent(statusFinal)}` +
+          `&motivoNaoConclusao=${encodeURIComponent(motivosStr)}` +
+          `&bairro=${encodeURIComponent(bairroStr)}` +
+          `&observacoes=${encodeURIComponent(obsStr)}`;
+
+        const url = montarUrlEndpoint("finalizar", params);
         const resultado = await fetchComRetry(url);
+
         if (resultado && resultado.ok) {
           salvarFichaAtiva(null);
+          fecharModalFinalizacao();
           buscarFila(true);
-          mostrarToast("Atendimento finalizado com sucesso.");
+          mostrarToast("Atendimento finalizado e gravado na planilha!");
         } else {
-          mostrarToast((resultado && resultado.erro) || "Erro ao finalizar");
+          mostrarToast((resultado && resultado.erro) || "Erro ao finalizar atendimento.", 4000, "alerta");
         }
       } catch (e) {
-        mostrarToast("Erro ao finalizar");
+        mostrarToast("Erro de conexão ao finalizar.", 3500, "alerta");
       } finally {
-        elBtnFinalizar.disabled = false;
+        elBtnConfirmarFinalizacao.disabled = false;
+        elBtnConfirmarFinalizacao.textContent = "Confirmar e Finalizar";
       }
     }
 
