@@ -463,5 +463,33 @@
   <li><strong>Proteção Física contra Shoulder-Surfing (Decreto nº 11.016/2022):</strong> Bloqueio automático de tela após 15 minutos de inatividade, exigindo reautenticação por chave exclusiva do posto.</li>
   <li><strong>Termo de Compromisso e Manutenção de Sigilo (TCMS):</strong> Aceite eletrônico no primeiro acesso e coleta física de assinatura em papel arquivada no prontuário do servidor (RH municipal).</li>
 </ul>
+
+<hr style="margin: 2.5rem 0; border: none; border-top: 2px solid #CBD5E1;">
+
+<h2>10. Procedimento Oficial de Virada Mensal e Gestão de Casos Especiais</h2>
+
+<h3>10.1 Alertas da Coordenação (Casos Especiais)</h3>
+<p>Gerenciado centralmente pela coordenação (Angela Cruz) na aba <code>Casos_Especiais</code> da planilha mestra <em>Gestão Mensal de Atendimentos</em>. Cada posto consome esses dados via fórmula <code>=IMPORTRANGE("1tTMoNAO-UHaFiKpzwDrCCglesDzlqCRG9435oH7uAuE"; "Casos_Especiais!A:D")</code>.</p>
+<ul>
+  <li><strong>Recepção (Google Sheets):</strong> Ao inserir o CPF na coluna D da aba <code>RECEPÇÃO MENSAL</code>, um alerta de tela imediato (pop-up) é exibido com o resumo do caso e a orientação expressa da coordenação.</li>
+  <li><strong>Painel Web do Entrevistador:</strong> Exibe a badge vermelha <code>⚠️ Caso Especial</code> na fila de espera e um banner de advertência vermelho na ficha ativa com as orientações do gestor responsável, impedindo o atendimento padrão sem autorização prévia.</li>
+</ul>
+
+<h3>10.2 Otimizações de Interface e Validações</h3>
+<ul>
+  <li><strong>Latência Zero no Aceite:</strong> Aceitar o chamado da fila responde em 0ms (atualização otimista de interface).</li>
+  <li><strong>Campos Limpos por Padrão:</strong> As seleções de <em>Tipo de Atendimento</em> e <em>Motivo da Não Conclusão</em> iniciam totalmente desmarcadas em todas as ações.</li>
+  <li><strong>Travas Obrigatórias de Finalização:</strong> O sistema bloqueia a conclusão do atendimento se não houver Status, ao menos 1 Tipo de Atendimento marcado, Motivo da Não Conclusão (quando aplicável) e Bairro/Território selecionado.</li>
+</ul>
+
+<h3>10.3 Roteiro de Virada Mensal (Checklist Operacional)</h3>
+<ol>
+  <li><strong>Atualização da Planilha Online:</strong> Na planilha de controle <code>Config_Postos_CadUnico</code>, insira na Coluna B as 3 URLs de implantação (<code>/exec</code>) do novo mês.</li>
+  <li><strong>Execução do Script Automático:</strong> Execute no terminal:
+    <pre style="background: #F1F5F9; padding: 0.75rem; border-radius: 6px; font-weight: bold;">~/temp/cad/cadunico_recepcao/virada_mes_12.sh</pre>
+  </li>
+  <li><strong>Verificação dos Postos:</strong> O script mescla as branches, testa a sintaxe do sistema, dispara o deploy do GitHub Pages e valida a comunicação remota com os postos Central, Teotônio Vilela e Rosa Modelli.</li>
+</ol>
+
 </body>
 </html>
