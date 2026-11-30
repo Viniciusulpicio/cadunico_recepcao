@@ -29,6 +29,8 @@ Guia mestre de governança, sustentação, backup e manutenção de todos os sis
    Catálogo dos 20 modelos `.odt`/`.docx` da pasta `MODELOS DOCUMENTOS`, planilha `BAIRROS X CRAS.xlsx` e Formulário Verde F1 preenchível.
 8. [07 - Backup Automático Diário e Recuperação de Desastres](07-backup-diario-e-recuperacao.md)
    Funcionamento do backup diário externo das planilhas e dos 80+ scripts `.gs` (`[SCRIPT]`) e contato para restauração imediata.
+9. [08 - Virada Mensal e Casos Especiais](08-virada-mensal-e-casos-especiais.md)
+   Procedimento completo de virada de mês (script automático + checklist manual), fluxo de Casos Especiais (Gestão Mensal -> Recepção -> Web), latência zero e validações obrigatórias.
 
 ---
 

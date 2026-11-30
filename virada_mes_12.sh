@@ -12,6 +12,20 @@ echo "================================================================="
 echo "   VIRADA OPERACIONAL — ATIVAÇÃO DO MÊS 12 (DEZEMBRO/2026)"
 echo "================================================================="
 echo ""
+echo "📋 LEMBRETE DAS AÇÕES MANUAIS NA PLANILHA ONLINE:"
+echo "   Planilha: https://docs.google.com/spreadsheets/d/1eBpcnjNpZDRpZayIWa_VyLL2_E7Jwp5BapBBzg6mcTg/edit"
+echo "   1. Linha 'central'      -> Coluna B: https://script.google.com/macros/s/AKfycbzJawXGGhuVFJdtzhhz1KkPmKFvY-n0l07tP61kw8bSHYI8CSGJNraejjE1sFtCmofWZg/exec"
+echo "   2. Linha 'teotonio'     -> Coluna B: https://script.google.com/macros/s/AKfycbxmvFjoIMMBMTc-JsFimGZaNx741-fq8e7jra0UTMEAuGlOPlXNVYsU_jlzWGeAMG2C2g/exec"
+echo "   3. Linha 'rosa_modelli' -> Coluna B: https://script.google.com/macros/s/AKfycby9G_qgC_afJxwKbphp6TAegJJmUzHxspLBrw4yMnpw7-Olm01xSWvkyKKwCZMV3mxS/exec"
+echo "   4. Deixar apenas essas 3 linhas preenchidas (apague linhas extras abaixo)."
+echo ""
+read -p "Você já atualizou a planilha online com os 3 links acima? (s/N): " CONFIRMA
+if [[ "$CONFIRMA" != "s" && "$CONFIRMA" != "S" ]]; then
+  echo ""
+  echo "⏸️ Operação cancelada. Atualize a planilha online primeiro e execute novamente este script."
+  exit 0
+fi
+echo ""
 
 # 1. Validar branch feature
 if ! git rev-parse --verify feature/mes-12-dezembro >/dev/null 2>&1; then
