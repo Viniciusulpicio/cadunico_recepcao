@@ -339,9 +339,9 @@ function doGet(e) {
     if (somenteHoje && data !== "" && data !== hoje) continue;
     if (frenteFiltro && frenteAtuacao && frenteAtuacao.toLowerCase().indexOf(frenteFiltro) === -1) continue;
 
-    // Apenas frentes de entrevistadores entram na fila (Recepção, Telefonia e Técnica ficam fora)
+    // Só entra na fila após selecionar uma frente de Entrevistador (ignora linhas ainda em digitação, Recepção, Telefonia e Técnica)
     var frenteLimpa = frenteAtuacao.toLowerCase();
-    if (frenteLimpa.indexOf("recep") !== -1 || frenteLimpa.indexOf("telef") !== -1 || frenteLimpa.indexOf("téc") !== -1 || frenteLimpa.indexOf("tec") !== -1) {
+    if (statusSetor !== "EM_ATENDIMENTO" && frenteLimpa.indexOf("entrevistador") === -1) {
       continue;
     }
 

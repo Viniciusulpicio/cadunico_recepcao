@@ -2274,10 +2274,10 @@
       }
 
       let lista = Array.isArray(data.fila) ? data.fila : [];
-      // Apenas frentes de entrevistadores entram na fila do setor
+      // Só entra na fila após a recepção selecionar uma frente de Entrevistador (evita puxar enquanto ainda está digitando)
       lista = lista.filter(item => {
-        const f = (item.frenteAtuacao || "").toLowerCase();
-        return f.indexOf("recep") === -1 && f.indexOf("telef") === -1 && f.indexOf("téc") === -1 && f.indexOf("tec") === -1;
+        const f = (item.frenteAtuacao || "").trim().toLowerCase();
+        return f.indexOf("entrevistador") !== -1;
       });
 
       if (lista.length === 0 && !state.apiUrl && ehAmbienteTeste()) {
