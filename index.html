@@ -1201,22 +1201,18 @@
         </div>
       </div>
 
-      <!-- 4. Território de Referência / Bairro -->
+      <!-- 4. CRAS de Referência -->
       <div style="margin-bottom: 1rem;">
-        <label class="field-label" for="selectFinalizarBairro">3. Território de Referência / Bairro *</label>
+        <label class="field-label" for="selectFinalizarBairro">3. CRAS de Referência *</label>
         <select id="selectFinalizarBairro" class="modal-input" style="font-family: var(--font-sans); cursor: pointer; margin-bottom: 0;">
-          <option value="" disabled selected>Selecione o bairro...</option>
-          <option value="Rosa Modelli">Rosa Modelli</option>
-          <option value="Teotônio Vilela">Teotônio Vilela</option>
-          <option value="Centro">Centro</option>
-          <option value="Jardim das Flores">Jardim das Flores</option>
-          <option value="Vila Nova">Vila Nova</option>
-          <option value="Parque Industrial">Parque Industrial</option>
-          <option value="São José">São José</option>
-          <option value="Santa Cruz">Santa Cruz</option>
-          <option value="Zona Rural">Zona Rural</option>
+          <option value="" disabled selected>Selecione o CRAS de referência...</option>
+          <option value="CRAS Leonel Brizola">CRAS Leonel Brizola</option>
+          <option value="CRAS Rosa dos Santos Modelli">CRAS Rosa dos Santos Modelli</option>
+          <option value="CRAS Santa Antonieta">CRAS Santa Antonieta</option>
+          <option value="CRAS Teotônio Vilela">CRAS Teotônio Vilela</option>
+          <option value="CRAS Regina Célia Gomes de Moraes Micheli">CRAS Regina Célia Gomes de Moraes Micheli</option>
         </select>
-        <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.25rem;">O CRAS de referência é vinculado automaticamente na planilha pela coluna P.</div>
+        <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.25rem;">Selecione a unidade CRAS de referência da família em Marília.</div>
       </div>
 
       <!-- 5. Observações Complementares (Opcional) -->
@@ -2657,7 +2653,7 @@
 
       const bairroStr = elSelectFinalizarBairro ? elSelectFinalizarBairro.value.trim() : "";
       if (!bairroStr) {
-        mostrarToast("Selecione o Território de Referência / Bairro.", 3500, "alerta");
+        mostrarToast("Selecione o CRAS de Referência.", 3500, "alerta");
         elSelectFinalizarBairro.focus();
         return;
       }

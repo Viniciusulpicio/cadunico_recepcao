@@ -585,16 +585,18 @@ function executarAcao_(payload) {
         sheet.getRange(row, 11).setValue(agora);
       }
 
-      // 3. Atualiza Status Atendimento (L), Tipo Atendimento (M), Motivo (N), Bairro (O)
-      // Remove validação rígida de lista única nas colunas M e N desta linha para permitir múltipla escolha
+      // 3. Atualiza Status Atendimento (L), Tipo Atendimento (M), Motivo (N), Território/CRAS (O)
+      // Remove validação rígida de lista única nas colunas M, N e O desta linha
       try {
-        sheet.getRange(row, 13, 1, 2).clearDataValidations();
+        sheet.getRange(row, 13, 1, 3).clearDataValidations();
       } catch (errVal) {}
       sheet.getRange(row, 12, 1, 4).setValues([[statusAtendimentoFinal, tipoAtendimentoFinal, motivoFinal, bairroFinal]]);
 
-      // 4. Garante fórmula do CRAS na Coluna P (16)
+      // 4. Preenche CRAS na Coluna P (16): se já veio o nome do CRAS direto, grava o próprio valor; caso contrário mantém PROCV
       var crasCell = sheet.getRange(row, 16);
-      if (crasCell.getFormula() === "") {
+      if (bairroFinal.toUpperCase().indexOf("CRAS") === 0) {
+        crasCell.setValue(bairroFinal);
+      } else if (crasCell.getFormula() === "") {
         crasCell.setFormula('=IFERROR(VLOOKUP(O' + row + ', NAO_MEXER!A:B, 2, FALSE), "")');
       }
 
