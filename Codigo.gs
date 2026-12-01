@@ -676,10 +676,15 @@ function executarAcao_(payload) {
     }
 
     if (action === "redirecionar") {
-      var novoTipo = String(payload.novoTipo || "").trim();
-      var novaFrente = String(payload.novaFrente || frenteAtuacao || "Atendimento Interno / Entrevistador Social").trim();
-      if (!novoTipo) {
-        return respostaJson_({ ok: false, erro: "Novo tipo de atendimento não informado." });
+      var novaFrente = String(payload.novaFrente || "").trim();
+      var novoTipoRaw = String(payload.novoTipo || "").trim();
+      var novoTipo = (novoTipoRaw === "A definir") ? "" : novoTipoRaw;
+
+      if (!novaFrente && !novoTipo) {
+        return respostaJson_({ ok: false, erro: "Nova frente de atuação não informada." });
+      }
+      if (!novaFrente) {
+        novaFrente = frenteAtuacao || "Entrevistador - Cadastro (Inclusão / Atualização)";
       }
 
       var atendenteAtual = donoAtual || entrevistador;
@@ -712,14 +717,14 @@ function executarAcao_(payload) {
       sheet.getRange(targetRow, 1, 1, 18).setValues([novaLinha]);
       SpreadsheetApp.flush();
 
-      registrarAuditoria_("REDIRECIONAR", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Redirecionado para novo tipo: " + novoTipo + " (nova linha: " + targetRow + ")");
+      registrarAuditoria_("REDIRECIONAR", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Redirecionado para nova frente: " + novaFrente + " (nova linha: " + targetRow + ")", ss);
 
       return respostaJson_({
         ok: true,
         status: "REDIRECIONADO",
         rowOrigem: row,
         novaLinha: targetRow,
-        novoTipo: novoTipo
+        novaFrente: novaFrente
       });
     }
 

@@ -1116,33 +1116,22 @@
       <label class="option-card" id="cardDevolverIncorreto">
         <input type="radio" name="tipoDevolucao" id="radioDevolverIncorreto" value="incorreto">
         <div class="option-card-content">
-          <div class="option-card-title">2. Atendimento incorreto / Redirecionar</div>
-          <div class="option-card-desc">Finaliza este atendimento e duplica a passagem na fila com o novo tipo de atendimento e o mesmo horário de chegada.</div>
+          <div class="option-card-title">2. Alterar Frente de Atuação / Redirecionar</div>
+          <div class="option-card-desc">Finaliza a linha atual e cria uma nova linha como AGUARDANDO com a nova Frente de Atuação e o mesmo horário de chegada.</div>
         </div>
       </label>
 
       <div id="secaoNovoTipoAtendimento" style="display: none; margin-top: 0.75rem; margin-bottom: 0.75rem; padding: 0.75rem; background: #F8FAFC; border: 1px solid var(--border); border-radius: 8px;">
         <label for="selectNovoTipoAtendimento" style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 0.4rem; color: var(--text);">
-          Selecione o novo tipo de atendimento:
+          Selecione a nova Frente de Atuação:
         </label>
         <select id="selectNovoTipoAtendimento" class="modal-input" style="font-family: var(--font-sans); margin-bottom: 0.5rem; cursor: pointer;">
-          <option value="">Selecione o novo tipo...</option>
-          <option value="Inclusão Cadastral">Inclusão Cadastral</option>
-          <option value="Atualização Cadastral">Atualização Cadastral</option>
-          <option value="Exclusão da Familia">Exclusão da Familia</option>
-          <option value="Solicitação Administração do Bolsa Familia">Solicitação Administração do Bolsa Familia</option>
-          <option value="Emissão Comprovante CadÚnico">Emissão Comprovante CadÚnico</option>
-          <option value="Emissão da Carteira da Pessoa Idosa">Emissão da Carteira da Pessoa Idosa</option>
-          <option value="Encaminhamento">Encaminhamento</option>
-          <option value="Solicitação de Atendimento Domiciliar">Solicitação de Atendimento Domiciliar</option>
-          <option value="Informações Gerais">Informações Gerais</option>
-          <option value="Não cumprimento de condicionalidades PBF - CRAS">Não cumprimento de condicionalidades PBF - CRAS</option>
-          <option value="Solicitação Desligamento Voluntário PBF">Solicitação Desligamento Voluntário PBF</option>
-          <option value="Atendimento Telefônico">Atendimento Telefônico</option>
-          <option value="Encaminhamento para outros setores ou políticas publicas">Encaminhamento para outros setores ou políticas publicas</option>
-          <option value="WhatsApp - Resposta à Família">WhatsApp - Resposta à Família</option>
-          <option value="WhatsApp - Comunicado à Família">WhatsApp - Comunicado à Família</option>
-          <option value="WhatsApp - Aviso Prévio de CD">WhatsApp - Aviso Prévio de CD</option>
+          <option value="">Selecione a nova frente de atuação...</option>
+          <option value="Entrevistador - Cadastro (Inclusão / Atualização)">Entrevistador - Cadastro (Inclusão / Atualização)</option>
+          <option value="Entrevistador - Dúvidas / Atendimento Rápido">Entrevistador - Dúvidas / Atendimento Rápido</option>
+          <option value="Técnica de Nível Superior">Técnica de Nível Superior</option>
+          <option value="Recepção">Recepção</option>
+          <option value="Telefonia">Telefonia</option>
         </select>
       </div>
 
@@ -2706,7 +2695,7 @@
       if (!state.activeFicha) return;
       elModalDevolverResumoCidadao.innerHTML = `
         <strong>${escaparHtml(state.activeFicha.nome)}</strong> (CPF: ${escaparHtml(mascararCpf(state.activeFicha.cpf))})<br>
-        <span style="color: var(--muted); font-size: 0.8rem;">Atendimento atual: <strong>${escaparHtml(state.activeFicha.tipoAtendimento)}</strong></span>
+        <span style="color: var(--muted); font-size: 0.8rem;">Frente atual: <strong>${escaparHtml(state.activeFicha.frenteAtuacao || "Não informada")}</strong></span>
       `;
       alternarOpcaoDevolucao("engano");
       elSelectNovoTipoAtendimento.value = "";
@@ -2745,20 +2734,20 @@
         return;
       }
 
-      const novoTipo = elSelectNovoTipoAtendimento.value.trim();
+      const novaFrente = elSelectNovoTipoAtendimento.value.trim();
 
-      if (!novoTipo) {
-        mostrarToast("Selecione o novo tipo de atendimento.", 3000, "alerta");
+      if (!novaFrente) {
+        mostrarToast("Selecione a nova Frente de Atuação.", 3000, "alerta");
         return;
       }
 
-      if (novoTipo.toLowerCase() === String(state.activeFicha.tipoAtendimento || "").trim().toLowerCase()) {
-        mostrarToast("O novo atendimento deve ser diferente do atual.", 3000, "alerta");
+      if (novaFrente.toLowerCase() === String(state.activeFicha.frenteAtuacao || "").trim().toLowerCase()) {
+        mostrarToast("A nova Frente de Atuação deve ser diferente da atual.", 3000, "alerta");
         return;
       }
 
       fecharModalDevolucao();
-      await redirecionarAtendimentoNovoTipo(novoTipo);
+      await redirecionarAtendimentoNovoTipo(novaFrente);
     }
 
     async function devolverAtendimentoMesmoTipo() {
@@ -2798,31 +2787,36 @@
       }
     }
 
-    async function redirecionarAtendimentoNovoTipo(novoTipo) {
+    async function redirecionarAtendimentoNovoTipo(novaFrente) {
       if (!state.activeFicha) return;
       const rowNumber = state.activeFicha.row;
       elBtnDevolver.disabled = true;
 
       if (!state.apiUrl || state.activeFicha.isMock) {
-        const itemRedir = { ...state.activeFicha, tipoAtendimento: novoTipo, status: "AGUARDANDO", entrevistador: "" };
+        const itemRedir = { ...state.activeFicha, frenteAtuacao: novaFrente, status: "AGUARDANDO", entrevistador: "" };
         salvarFichaAtiva(null);
         elBtnDevolver.disabled = false;
-        filaMockAtiva.push(itemRedir);
-        state.fila.push(itemRedir);
+        if (novaFrente.toLowerCase().includes("entrevistador")) {
+          filaMockAtiva.push(itemRedir);
+          state.fila.push(itemRedir);
+        }
         renderizarFila();
-        mostrarToast(`Redirecionado para a fila: ${novoTipo}`, 4000, "sucesso");
+        mostrarToast(`Redirecionado para: ${novaFrente}`, 4000, "sucesso");
         return;
       }
 
       mostrarToast("Redirecionando atendimento...", 2000);
 
       try {
-        const url = montarUrlEndpoint("redirecionar", `&row=${encodeURIComponent(rowNumber)}&novoTipo=${encodeURIComponent(novoTipo)}`);
+        const url = montarUrlEndpoint(
+          "redirecionar",
+          `&row=${encodeURIComponent(rowNumber)}&novaFrente=${encodeURIComponent(novaFrente)}&novoTipo=${encodeURIComponent("A definir")}`
+        );
         const resultado = await fetchComRetry(url);
         if (resultado && resultado.ok) {
           salvarFichaAtiva(null);
           buscarFila(true);
-          mostrarToast(`Redirecionado para a fila: ${novoTipo}`, 4000, "sucesso");
+          mostrarToast(`Redirecionado para: ${novaFrente}`, 4000, "sucesso");
         } else {
           mostrarToast((resultado && resultado.erro) || "Erro ao redirecionar atendimento");
           if (resultado && resultado.codigo === "DONO_DIFERENTE") {
