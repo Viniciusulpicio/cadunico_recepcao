@@ -419,7 +419,115 @@ function doPost(e) {
 }
 
 /**
- * Executa transição de status com LockService e auditoria individualizada
+ * Consulta read-only de detalhe do atendimento ativo (sem travar LockService)
+ */
+function obterDetalheAtivo_(payload) {
+  var row = parseInt(payload.row, 10);
+  var entrevistador = String(payload.entrevistador || "").trim();
+  var matricula = String(payload.matricula || "").trim();
+
+  if (!entrevistador) {
+    return respostaJson_({
+      ok: false,
+      erro: "Identificação do servidor/entrevistador é obrigatória (Portaria MDS nº 502/2017)."
+    });
+  }
+  if (!row || row < 4 || row > 3000) {
+    return respostaJson_({ ok: false, erro: "Linha inválida." });
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
+  if (!sheet) return respostaJson_({ ok: false, erro: "Aba não encontrada." });
+
+  var dadosCompletos = sheet.getRange(row, 1, 1, 18).getDisplayValues()[0];
+  var statusAtual = String(dadosCompletos[8] || "").trim().toUpperCase();
+  var donoAtual = String(dadosCompletos[9] || "").trim();
+
+  if (statusAtual === "EM_ATENDIMENTO" && donoAtual.toLowerCase() === entrevistador.toLowerCase()) {
+    var nomeCidadao = dadosCompletos[2] || "";
+    var cpfCidadao = dadosCompletos[3] || "";
+    var mapaCasos = obterMapaCasosEspeciais_(ss);
+    var cpfLimpo = String(cpfCidadao).replace(/\D/g, "");
+    registrarAuditoria_("CONSULTA_DETALHE_ATIVO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Restauração de ficha em atendimento", ss);
+    return respostaJson_({
+      ok: true,
+      item: {
+        row: row,
+        data: dadosCompletos[0] || dataHojeBrasil_(),
+        hora: dadosCompletos[1] || horaAgoraBrasil_(),
+        nome: nomeCidadao,
+        cpf: cpfCidadao,
+        tipoAtendimento: dadosCompletos[12] || "",
+        local: dadosCompletos[4] || "",
+        classificacao: dadosCompletos[5] || "Geral",
+        tipoPrioridade: dadosCompletos[6] || "",
+        frenteAtuacao: dadosCompletos[7] || "",
+        prioritario: ehPrioritario_(dadosCompletos[5] || "Geral", dadosCompletos[6] || ""),
+        status: "EM_ATENDIMENTO",
+        entrevistador: donoAtual,
+        horaAceite: String(dadosCompletos[10] || "").trim(),
+        statusAtendimento: String(dadosCompletos[11] || "").trim(),
+        motivoNaoConclusao: dadosCompletos[13] || "",
+        bairro: String(dadosCompletos[14] || "").trim(),
+        cras: String(dadosCompletos[15] || "").trim(),
+        observacoes: dadosCompletos[16] || "",
+        casoEspecial: mapaCasos[cpfLimpo] || null
+      }
+    });
+  }
+  return respostaJson_({ ok: false, codigo: "NAO_PERTENCE", erro: "Atendimento não pertence ao servidor atual ou já finalizado." });
+}
+
+/**
+ * Busca se o entrevistador já possui algum atendimento EM_ATENDIMENTO hoje em outra linha
+ */
+function buscarAtendimentoPendenteDoServidor_(sheet, entrevistador, rowIgnorar, hoje) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 4) return null;
+
+  var numRows = Math.min(lastRow - 3, 2500);
+  var valores = sheet.getRange(4, 1, numRows, 10).getDisplayValues();
+  var entLower = entrevistador.toLowerCase();
+
+  for (var i = 0; i < valores.length; i++) {
+    var rNum = i + 4;
+    if (rNum === rowIgnorar) continue;
+    var status = String(valores[i][8] || "").trim().toUpperCase();
+    if (status !== "EM_ATENDIMENTO") continue;
+    var dono = String(valores[i][9] || "").trim().toLowerCase();
+    if (dono !== entLower) continue;
+    var dataLinha = String(valores[i][0] || "").trim();
+    if (dataLinha !== "" && dataLinha !== hoje) continue;
+
+    var full = sheet.getRange(rNum, 1, 1, 18).getDisplayValues()[0];
+    return {
+      row: rNum,
+      data: full[0] || hoje,
+      hora: full[1] || "",
+      nome: full[2] || "Sem nome informado",
+      cpf: full[3] || "",
+      local: full[4] || "",
+      classificacao: full[5] || "Geral",
+      tipoPrioridade: full[6] || "",
+      frenteAtuacao: full[7] || "",
+      prioritario: ehPrioritario_(full[5] || "Geral", full[6] || ""),
+      status: "EM_ATENDIMENTO",
+      entrevistador: String(full[9] || "").trim(),
+      horaAceite: String(full[10] || "").trim(),
+      statusAtendimento: String(full[11] || "").trim(),
+      tipoAtendimento: full[12] || "",
+      motivoNaoConclusao: full[13] || "",
+      bairro: String(full[14] || "").trim(),
+      cras: String(full[15] || "").trim(),
+      observacoes: full[16] || ""
+    };
+  }
+  return null;
+}
+
+/**
+ * Executa transição de status com LockService, flush obrigatório antes de soltar o lock e auditoria fora do lock
  */
 function executarAcao_(payload) {
   if (!validarAcesso_(payload)) {
@@ -430,6 +538,11 @@ function executarAcao_(payload) {
     });
   }
 
+  var actionInicial = String(payload.action || "").trim();
+  if (actionInicial === "obter_detalhe") {
+    return obterDetalheAtivo_(payload);
+  }
+
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(25000);
@@ -437,32 +550,45 @@ function executarAcao_(payload) {
     return respostaJson_({ ok: false, erro: "Servidor ocupado. Tente novamente em 2 segundos." });
   }
 
+  var respostaObj = null;
+  var auditoriaPendente = null;
+  var ssRef = null;
+
   try {
-    var action = String(payload.action || "").trim();
+    var action = actionInicial;
     var row = parseInt(payload.row, 10);
     var entrevistador = String(payload.entrevistador || "").trim();
     var matricula = String(payload.matricula || "").trim();
 
     if (!entrevistador) {
-      return respostaJson_({
+      respostaObj = {
         ok: false,
         erro: "Identificação do servidor/entrevistador é obrigatória (Portaria MDS nº 502/2017)."
-      });
+      };
+      return respostaJson_(respostaObj);
     }
 
     if (!row || row < 4 || row > 3000) {
-      return respostaJson_({ ok: false, erro: "Linha inválida." });
+      respostaObj = { ok: false, erro: "Linha inválida." };
+      return respostaJson_(respostaObj);
     }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    ssRef = ss;
     var sheet = ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0];
-    if (!sheet) return respostaJson_({ ok: false, erro: "Aba não encontrada." });
+    if (!sheet) {
+      respostaObj = { ok: false, erro: "Aba não encontrada." };
+      return respostaJson_(respostaObj);
+    }
+
+    var cache = CacheService.getScriptCache();
+    var cacheKeyRow = "aceite_row_" + row;
 
     var dadosCompletos = sheet.getRange(row, 1, 1, 18).getDisplayValues()[0];
     var dataOriginal = dadosCompletos[0] || dataHojeBrasil_();
     var horaOriginal = dadosCompletos[1] || horaAgoraBrasil_();
-    var nomeCidadao = dadosCompletos[2] || "";
-    var cpfCidadao = dadosCompletos[3] || "";
+    var nomeCidadao = String(dadosCompletos[2] || "").trim();
+    var cpfCidadao = String(dadosCompletos[3] || "").trim();
     var local = dadosCompletos[4] || "";
     var classificacao = dadosCompletos[5] || "Geral";
     var tipoPrioridade = dadosCompletos[6] || "";
@@ -476,17 +602,57 @@ function executarAcao_(payload) {
     var bairroAtual = String(dadosCompletos[14] || "").trim();
     var crasAtual = String(dadosCompletos[15] || "").trim();
     var observacoes = dadosCompletos[16] || "";
-    var horaFimAtual = String(dadosCompletos[17] || "").trim();
 
     var agora = horaAgoraBrasil_();
     var hoje = dataHojeBrasil_();
+    var entLower = entrevistador.toLowerCase();
+    var donoLower = donoAtual.toLowerCase();
 
-    // Consulta detalhada para restauração de tela ativa
-    if (action === "obter_detalhe") {
-      if (statusAtual === "EM_ATENDIMENTO" && donoAtual.toLowerCase() === entrevistador.toLowerCase()) {
-        registrarAuditoria_("CONSULTA_DETALHE_ATIVO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Restauração de ficha em atendimento");
-        return respostaJson_({
+    if (action === "aceitar") {
+      if (!nomeCidadao && !cpfCidadao) {
+        respostaObj = {
+          ok: false,
+          codigo: "LINHA_VAZIA",
+          erro: "Este registro não existe mais na fila."
+        };
+        return respostaJson_(respostaObj);
+      }
+
+      if (statusAtual === "FINALIZADO") {
+        respostaObj = {
+          ok: false,
+          codigo: "JA_FINALIZADO",
+          erro: "Este atendimento já foi finalizado."
+        };
+        return respostaJson_(respostaObj);
+      }
+
+      var donoCache = cache.get(cacheKeyRow);
+      if (donoCache && donoCache !== entLower) {
+        respostaObj = {
+          ok: false,
+          codigo: "JA_ACEITO",
+          erro: "Já foi aceito por " + (donoAtual || "outro entrevistador") + "."
+        };
+        return respostaJson_(respostaObj);
+      }
+
+      if (statusAtual === "EM_ATENDIMENTO") {
+        if (donoLower !== entLower) {
+          respostaObj = {
+            ok: false,
+            codigo: "JA_ACEITO",
+            erro: "Já foi aceito por " + (donoAtual || "outro entrevistador") + "."
+          };
+          return respostaJson_(respostaObj);
+        }
+        // Idempotente para o mesmo entrevistador (evita duplicar ou sobrescrever horaAceite)
+        respostaObj = {
           ok: true,
+          status: "EM_ATENDIMENTO",
+          row: row,
+          entrevistador: donoAtual || entrevistador,
+          horaAceite: horaAceiteAtual || agora,
           item: {
             row: row,
             data: dataOriginal,
@@ -500,41 +666,55 @@ function executarAcao_(payload) {
             frenteAtuacao: frenteAtuacao,
             prioritario: ehPrioritario_(classificacao, tipoPrioridade),
             status: "EM_ATENDIMENTO",
-            entrevistador: donoAtual,
-            horaAceite: horaAceiteAtual,
+            entrevistador: donoAtual || entrevistador,
+            horaAceite: horaAceiteAtual || agora,
             statusAtendimento: statusAtendimentoAtual,
             motivoNaoConclusao: motivoNaoConclusaoAtual,
             bairro: bairroAtual,
             cras: crasAtual,
             observacoes: observacoes
           }
-        });
-      }
-      return respostaJson_({ ok: false, erro: "Atendimento não pertence ao servidor atual ou já finalizado." });
-    }
-
-    if (action === "aceitar") {
-      if (statusAtual === "EM_ATENDIMENTO" && donoAtual.toLowerCase() !== entrevistador.toLowerCase()) {
-        return respostaJson_({
-          ok: false,
-          codigo: "JA_ACEITO",
-          erro: "Já foi aceito por " + (donoAtual || "outro entrevistador") + "."
-        });
-      }
-      if (statusAtual === "FINALIZADO") {
-        return respostaJson_({
-          ok: false,
-          codigo: "JA_FINALIZADO",
-          erro: "Este atendimento já foi finalizado."
-        });
+        };
+        return respostaJson_(respostaObj);
       }
 
-      // Colunas I (9), J (10), K (11): Status Setor, Entrevistador, Hora Chamada
+      if (statusAtual !== "" && statusAtual !== "AGUARDANDO") {
+        respostaObj = {
+          ok: false,
+          codigo: "STATUS_INVALIDO",
+          erro: "Este atendimento não está disponível na fila (status atual: " + statusAtual + ")."
+        };
+        return respostaJson_(respostaObj);
+      }
+
+      // Impede que o mesmo servidor aceite um segundo cidadão enquanto possui outro EM_ATENDIMENTO
+      var pendente = buscarAtendimentoPendenteDoServidor_(sheet, entrevistador, row, hoje);
+      if (pendente) {
+        respostaObj = {
+          ok: false,
+          codigo: "ATENDIMENTO_PENDENTE",
+          erro: "Você já possui um atendimento pendente (" + pendente.nome + "). Finalize ou devolva antes de aceitar outro.",
+          itemPendente: pendente
+        };
+        return respostaJson_(respostaObj);
+      }
+
+      // Reserva atômica: marca cache + escreve na planilha + FLUSH obrigatório antes de liberar o lock
+      cache.put(cacheKeyRow, entLower, 30);
       sheet.getRange(row, 9, 1, 3).setValues([["EM_ATENDIMENTO", entrevistador, agora]]);
+      SpreadsheetApp.flush();
 
-      registrarAuditoria_("ACEITE_ATENDIMENTO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Início do atendimento individual", ss);
+      auditoriaPendente = {
+        acao: "ACEITE_ATENDIMENTO",
+        entrevistador: entrevistador,
+        matricula: matricula,
+        row: row,
+        nome: nomeCidadao,
+        cpf: cpfCidadao,
+        detalhes: "Início do atendimento individual"
+      };
 
-      return respostaJson_({
+      respostaObj = {
         ok: true,
         status: "EM_ATENDIMENTO",
         row: row,
@@ -561,10 +741,25 @@ function executarAcao_(payload) {
           cras: crasAtual,
           observacoes: observacoes
         }
-      });
-    }
+      };
+    } else if (action === "finalizar") {
+      if (statusAtual === "FINALIZADO") {
+        respostaObj = {
+          ok: false,
+          codigo: "JA_FINALIZADO",
+          erro: "Este atendimento já foi finalizado."
+        };
+        return respostaJson_(respostaObj);
+      }
+      if (statusAtual === "EM_ATENDIMENTO" && donoAtual && donoLower !== entLower) {
+        respostaObj = {
+          ok: false,
+          codigo: "DONO_DIFERENTE",
+          erro: "Este atendimento pertence a " + donoAtual + "."
+        };
+        return respostaJson_(respostaObj);
+      }
 
-    if (action === "finalizar") {
       var nomeFinal = donoAtual || entrevistador;
       var tipoAtendimentoFinal = String(payload.tipoAtendimento || tipoAtendimento || "").trim();
       var statusAtendimentoFinal = String(payload.statusAtendimento || "Concluído (Demanda atendida/resolvida)").trim();
@@ -579,20 +774,19 @@ function executarAcao_(payload) {
 
       // 1. Atualiza Status Setor (I) e Entrevistador (J)
       sheet.getRange(row, 9, 1, 2).setValues([["FINALIZADO", nomeFinal]]);
-      
+
       // 2. Se Hora Chamada (K) estava vazia, preenche
       if (!horaAceiteAtual) {
         sheet.getRange(row, 11).setValue(agora);
       }
 
       // 3. Atualiza Status Atendimento (L), Tipo Atendimento (M), Motivo (N), Território/CRAS (O)
-      // Remove validação rígida de lista única nas colunas M, N e O desta linha
       try {
         sheet.getRange(row, 13, 1, 3).clearDataValidations();
       } catch (errVal) {}
       sheet.getRange(row, 12, 1, 4).setValues([[statusAtendimentoFinal, tipoAtendimentoFinal, motivoFinal, bairroFinal]]);
 
-      // 4. Preenche CRAS na Coluna P (16): se já veio o nome do CRAS direto, grava o próprio valor; caso contrário mantém PROCV
+      // 4. Preenche CRAS na Coluna P (16)
       var crasCell = sheet.getRange(row, 16);
       if (bairroFinal.toUpperCase().indexOf("CRAS") === 0) {
         crasCell.setValue(bairroFinal);
@@ -603,10 +797,19 @@ function executarAcao_(payload) {
       // 5. Atualiza Observações (Q) e Hora Finalização (R)
       sheet.getRange(row, 17, 1, 2).setValues([[obsFinal, agora]]);
       SpreadsheetApp.flush();
+      cache.remove(cacheKeyRow);
 
-      registrarAuditoria_("FINALIZAR_ATENDIMENTO", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Atendimento finalizado: " + statusAtendimentoFinal + (motivoFinal ? (" | Motivo: " + motivoFinal) : ""), ss);
+      auditoriaPendente = {
+        acao: "FINALIZAR_ATENDIMENTO",
+        entrevistador: entrevistador,
+        matricula: matricula,
+        row: row,
+        nome: nomeCidadao,
+        cpf: cpfCidadao,
+        detalhes: "Atendimento finalizado: " + statusAtendimentoFinal + (motivoFinal ? (" | Motivo: " + motivoFinal) : "")
+      };
 
-      return respostaJson_({
+      respostaObj = {
         ok: true,
         status: "FINALIZADO",
         row: row,
@@ -614,74 +817,86 @@ function executarAcao_(payload) {
         statusAtendimento: statusAtendimentoFinal,
         tipoAtendimento: tipoAtendimentoFinal,
         motivoNaoConclusao: motivoFinal
-      });
-    }
-
-    if (action === "devolver") {
-      var nomeFinal = donoAtual || entrevistador;
-      var tipoAtendimentoFinal = String(payload.tipoAtendimento || tipoAtendimento || "").trim();
-      var statusAtendimentoFinal = String(payload.statusAtendimento || "Não Concluído / Impossibilidade").trim();
-      var motivoFinal = String(payload.motivoNaoConclusao || "Não comparecimento (Falta)").trim();
-      var bairroFinal = String(payload.bairro || bairroAtual || "").trim();
-      var obsFinal = payload.observacoes !== undefined ? String(payload.observacoes).trim() : observacoes;
-
-      // 1. Finaliza a chamada atual do primeiro entrevistador com horários e relato
-      sheet.getRange(row, 9, 1, 2).setValues([["FINALIZADO", nomeFinal]]);
-      if (!horaAceiteAtual) {
-        sheet.getRange(row, 11).setValue(agora);
+      };
+    } else if (action === "devolver") {
+      if (statusAtual === "FINALIZADO") {
+        respostaObj = {
+          ok: false,
+          codigo: "JA_FINALIZADO",
+          erro: "Este atendimento já foi finalizado."
+        };
+        return respostaJson_(respostaObj);
       }
-      sheet.getRange(row, 12, 1, 4).setValues([[statusAtendimentoFinal, tipoAtendimentoFinal, motivoFinal, bairroFinal]]);
-
-      var crasCell = sheet.getRange(row, 16);
-      if (crasCell.getFormula() === "") {
-        crasCell.setFormula('=IFERROR(VLOOKUP(O' + row + ', NAO_MEXER!A:B, 2, FALSE), "")');
+      if (statusAtual !== "EM_ATENDIMENTO") {
+        respostaObj = {
+          ok: false,
+          codigo: "NAO_EM_ATENDIMENTO",
+          erro: "Este atendimento já está aguardando na fila."
+        };
+        return respostaJson_(respostaObj);
       }
-      sheet.getRange(row, 17, 1, 2).setValues([[obsFinal, agora]]);
+      if (donoAtual && donoLower !== entLower) {
+        respostaObj = {
+          ok: false,
+          codigo: "DONO_DIFERENTE",
+          erro: "Este atendimento pertence a " + donoAtual + "."
+        };
+        return respostaJson_(respostaObj);
+      }
 
-      // 2. Duplica a linha na planilha como AGUARDANDO para outro entrevistador chamar
-      var targetRow = encontrarProximaLinhaDisponivel_(sheet);
-      var obsRechamada = obsFinal ? ("Rechamada (1º atendente " + nomeFinal + " - " + motivoFinal + ": " + obsFinal + ")") : ("Rechamada após devolução de " + nomeFinal);
-      var novaLinha = [
-        dataOriginal,
-        horaOriginal,
-        nomeCidadao,
-        cpfCidadao,
-        local,
-        classificacao,
-        tipoPrioridade,
-        frenteAtuacao,
-        "AGUARDANDO",
-        "",
-        "",
-        "",
-        tipoAtendimentoFinal,
-        "",
-        bairroFinal,
-        '=IFERROR(VLOOKUP(O' + targetRow + ', NAO_MEXER!A:B, 2, FALSE), "")',
-        obsRechamada,
-        ""
-      ];
-
-      sheet.getRange(targetRow, 1, 1, 18).setValues([novaLinha]);
+      // Devolve a MESMA linha para a fila como AGUARDANDO (sem duplicar registro)
+      sheet.getRange(row, 9, 1, 3).setValues([["AGUARDANDO", "", ""]]);
       SpreadsheetApp.flush();
+      cache.remove(cacheKeyRow);
 
-      registrarAuditoria_("DEVOLVER_FILA_RECHAMADA", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Devolvido à fila para rechamada (nova linha " + targetRow + "). Motivo: " + motivoFinal);
+      auditoriaPendente = {
+        acao: "DEVOLVER_FILA",
+        entrevistador: entrevistador,
+        matricula: matricula,
+        row: row,
+        nome: nomeCidadao,
+        cpf: cpfCidadao,
+        detalhes: "Devolvido à fila de espera (mesma linha, sem duplicação)"
+      };
 
-      return respostaJson_({
+      respostaObj = {
         ok: true,
-        status: "DEVOLVIDO_RECHAMADA",
-        rowOrigem: row,
-        novaLinha: targetRow
-      });
-    }
+        status: "AGUARDANDO",
+        row: row
+      };
+    } else if (action === "redirecionar") {
+      if (statusAtual === "FINALIZADO") {
+        respostaObj = {
+          ok: false,
+          codigo: "JA_FINALIZADO",
+          erro: "Este atendimento já foi finalizado ou redirecionado."
+        };
+        return respostaJson_(respostaObj);
+      }
+      if (statusAtual !== "EM_ATENDIMENTO") {
+        respostaObj = {
+          ok: false,
+          codigo: "NAO_EM_ATENDIMENTO",
+          erro: "Este atendimento não está em andamento."
+        };
+        return respostaJson_(respostaObj);
+      }
+      if (donoAtual && donoLower !== entLower) {
+        respostaObj = {
+          ok: false,
+          codigo: "DONO_DIFERENTE",
+          erro: "Este atendimento pertence a " + donoAtual + "."
+        };
+        return respostaJson_(respostaObj);
+      }
 
-    if (action === "redirecionar") {
       var novaFrente = String(payload.novaFrente || "").trim();
       var novoTipoRaw = String(payload.novoTipo || "").trim();
       var novoTipo = (novoTipoRaw === "A definir") ? "" : novoTipoRaw;
 
       if (!novaFrente && !novoTipo) {
-        return respostaJson_({ ok: false, erro: "Nova frente de atuação não informada." });
+        respostaObj = { ok: false, erro: "Nova frente de atuação não informada." };
+        return respostaJson_(respostaObj);
       }
       if (!novaFrente) {
         novaFrente = frenteAtuacao || "Entrevistador - Cadastro (Inclusão / Atualização)";
@@ -716,24 +931,49 @@ function executarAcao_(payload) {
 
       sheet.getRange(targetRow, 1, 1, 18).setValues([novaLinha]);
       SpreadsheetApp.flush();
+      cache.remove(cacheKeyRow);
 
-      registrarAuditoria_("REDIRECIONAR", entrevistador, matricula, row, nomeCidadao, cpfCidadao, "Redirecionado para nova frente: " + novaFrente + " (nova linha: " + targetRow + ")", ss);
+      auditoriaPendente = {
+        acao: "REDIRECIONAR",
+        entrevistador: entrevistador,
+        matricula: matricula,
+        row: row,
+        nome: nomeCidadao,
+        cpf: cpfCidadao,
+        detalhes: "Redirecionado para nova frente: " + novaFrente + " (nova linha: " + targetRow + ")"
+      };
 
-      return respostaJson_({
+      respostaObj = {
         ok: true,
         status: "REDIRECIONADO",
         rowOrigem: row,
         novaLinha: targetRow,
         novaFrente: novaFrente
-      });
+      };
+    } else {
+      respostaObj = { ok: false, erro: "Ação desconhecida: " + action };
     }
-
-    return respostaJson_({ ok: false, erro: "Ação desconhecida: " + action });
   } catch (err) {
-    return respostaJson_({ ok: false, erro: "Erro ao processar ação: " + err.message });
+    respostaObj = { ok: false, erro: "Erro ao processar ação: " + err.message };
   } finally {
     lock.releaseLock();
   }
+
+  // Registra auditoria APÓS liberar o lock para não atrasar outros servidores na fila
+  if (auditoriaPendente) {
+    registrarAuditoria_(
+      auditoriaPendente.acao,
+      auditoriaPendente.entrevistador,
+      auditoriaPendente.matricula,
+      auditoriaPendente.row,
+      auditoriaPendente.nome,
+      auditoriaPendente.cpf,
+      auditoriaPendente.detalhes,
+      ssRef
+    );
+  }
+
+  return respostaJson_(respostaObj);
 }
 
 function encontrarProximaLinhaDisponivel_(sheet) {

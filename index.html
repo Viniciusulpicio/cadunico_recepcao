@@ -1302,6 +1302,7 @@
     let audioCtx = null;
     let audioIniciado = false;
     let primeiraCargaRealizada = false;
+    let aceitandoEmAndamento = false;
 
     function tocarSomNovoMunicipe() {
       if (!state.somAtivo) return;
@@ -1557,6 +1558,10 @@
     }
 
     function abrirModalTcms(forcarLimpar = false) {
+      if (!forcarLimpar && state.activeFicha && !state.activeFicha.isMock) {
+        mostrarToast("Finalize ou devolva o atendimento atual antes de trocar de operador.", 4000, "alerta");
+        return;
+      }
       if (elModalTcms.classList.contains("open") && !forcarLimpar) return;
       elInputTcmsNome.value = state.entrevistador || "";
       elInputTcmsMatricula.value = state.matricula || "";
@@ -1781,6 +1786,11 @@
 
     function definirPosto(chavePosto) {
       if (!POSTOS[chavePosto]) return;
+      if (state.activeFicha && !state.activeFicha.isMock && chavePosto !== state.postoAtivo) {
+        if (elSelectPosto) elSelectPosto.value = state.postoAtivo;
+        mostrarToast("Finalize ou devolva o atendimento atual antes de trocar de posto.", 4000, "alerta");
+        return;
+      }
       state.postoAtivo = chavePosto;
       localStorage.setItem(STORAGE_KEYS.POSTO_ATIVO, chavePosto);
       state.apiUrl = state.postosUrls[chavePosto] || "";
@@ -1823,6 +1833,15 @@
       verificarModoAdmin();
       verificarExibicaoEscolhaPosto();
       window.addEventListener("hashchange", verificarModoAdmin);
+
+      // Impede fechamento acidental da aba enquanto houver atendimento em andamento
+      window.addEventListener("beforeunload", (e) => {
+        if (state.activeFicha && !state.activeFicha.isMock) {
+          e.preventDefault();
+          e.returnValue = "Você possui um atendimento em andamento. Finalize ou devolva para a fila antes de sair.";
+          return e.returnValue;
+        }
+      });
 
       if (!state.tcmsAceito) {
         abrirModalTcms();
@@ -1894,6 +1913,10 @@
       }
       if (elBtnTrocarOperadorBloqueio) {
         elBtnTrocarOperadorBloqueio.addEventListener("click", () => {
+          if (state.activeFicha && !state.activeFicha.isMock) {
+            mostrarToast("Você possui um atendimento em andamento. Desbloqueie e finalize ou devolva antes de trocar de operador.", 4500, "alerta");
+            return;
+          }
           elScreenLockOverlay.style.display = "none";
           state.tcmsAceito = false;
           state.tokenPosto = "";
@@ -2292,17 +2315,31 @@
           const dono = (aindaEmAtendimento.entrevistador || "").trim().toLowerCase();
           if (dono && meuNome && dono !== meuNome) {
             salvarFichaAtiva(null);
-            mostrarToast(`Este atendimento foi assumido por ${aindaEmAtendimento.entrevistador}.`, 4000);
+            mostrarToast(`Este atendimento foi assumido por ${aindaEmAtendimento.entrevistador}.`, 4000, "alerta");
           } else {
-            // Preserva dados confidenciais se já carregados
+            // Preserva dados confidenciais e atualiza campos do servidor
             if (aindaEmAtendimento.cpf && !aindaEmAtendimento.cpf.includes("*")) {
               state.activeFicha.cpf = aindaEmAtendimento.cpf;
             }
             if (aindaEmAtendimento.observacoes) {
               state.activeFicha.observacoes = aindaEmAtendimento.observacoes;
             }
+            if (aindaEmAtendimento.casoEspecial) {
+              state.activeFicha.casoEspecial = aindaEmAtendimento.casoEspecial;
+            }
             salvarFichaAtiva(state.activeFicha);
           }
+        } else if (!aceitandoEmAndamento) {
+          // O atendimento foi finalizado ou devolvido externamente na planilha
+          salvarFichaAtiva(null);
+          mostrarToast("O atendimento anterior foi encerrado ou devolvido na planilha.", 4000);
+        }
+      } else if (!state.activeFicha && meuNome && !aceitandoEmAndamento) {
+        // Restauração obrigatória: se o servidor saiu/fechou aba com atendimento em aberto, trava de volta na ficha
+        const meuAtivoNoServidor = ativos.find(x => (x.entrevistador || "").trim().toLowerCase() === meuNome);
+        if (meuAtivoNoServidor) {
+          salvarFichaAtiva(meuAtivoNoServidor);
+          mostrarToast(`Atendimento pendente restaurado: ${meuAtivoNoServidor.nome}. Finalize ou devolva para continuar.`, 6000, "alerta");
         }
       }
 
@@ -2409,6 +2446,14 @@
 
     function renderizarVisaoAtiva() {
       const ficha = state.activeFicha;
+      const emAtendimentoReal = Boolean(ficha && !ficha.isMock);
+      if (elSelectPosto) elSelectPosto.disabled = emAtendimentoReal;
+      if (elBtnTrocarOperador) {
+        elBtnTrocarOperador.disabled = emAtendimentoReal;
+        elBtnTrocarOperador.style.opacity = emAtendimentoReal ? "0.45" : "";
+        elBtnTrocarOperador.style.pointerEvents = emAtendimentoReal ? "none" : "";
+      }
+
       if (!ficha) {
         document.body.classList.remove("in-attendance");
         return;
@@ -2470,19 +2515,15 @@
         return;
       }
 
+      if (aceitandoEmAndamento) return;
+
       if (state.activeFicha) {
-        mostrarToast("Você já possui um atendimento em andamento. Finalize-o antes de aceitar outro.", 3500);
+        mostrarToast("Você já possui um atendimento em andamento. Finalize ou devolva antes de aceitar outro.", 3500, "alerta");
         return;
       }
 
       const item = state.fila.find(x => x.row === rowNumber);
       if (!item) return;
-
-      const btn = document.getElementById(`btnAccept_${rowNumber}`);
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Aceitando...";
-      }
 
       if (item.isMock) {
         item.entrevistador = state.entrevistador || "Entrevistador";
@@ -2491,66 +2532,68 @@
         salvarFichaAtiva(item);
         renderizarFila();
         mostrarToast(`Atendimento iniciado: ${item.nome}`);
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Aceitar";
-        }
         return;
       }
 
       if (!state.apiUrl) {
         mostrarToast("Nenhuma planilha configurada para este posto.");
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Aceitar";
-        }
         return;
       }
 
-      // Transição otimista instantânea (zero delay visual):
-      const horaChamadaAgora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      const fichaOtimista = {
-        ...item,
-        status: "EM_ATENDIMENTO",
-        entrevistador: state.entrevistador || "Entrevistador",
-        horaAceite: horaChamadaAgora
-      };
-
-      // Abre a ficha imediatamente e remove da lista de espera
-      state.fila = state.fila.filter(x => x.row !== rowNumber);
-      salvarFichaAtiva(fichaOtimista);
-      renderizarFila();
-      mostrarToast(`Atendimento iniciado: ${item.nome}`);
+      // Trava imediata de todos os botões Aceitar na tela até confirmação atômica do servidor
+      aceitandoEmAndamento = true;
+      const todosBotoes = document.querySelectorAll(".btn-accept");
+      todosBotoes.forEach(b => { b.disabled = true; });
+      const btn = document.getElementById(`btnAccept_${rowNumber}`);
+      if (btn) {
+        btn.textContent = "Confirmando...";
+      }
 
       try {
         const url = montarUrlEndpoint("aceitar", `&row=${encodeURIComponent(rowNumber)}`);
         const resultado = await fetchComRetry(url);
 
         if (resultado && resultado.ok) {
-          const fichaRecebida = resultado.item || fichaOtimista;
-          fichaRecebida.entrevistador = state.entrevistador;
+          const fichaRecebida = resultado.item || {
+            ...item,
+            status: "EM_ATENDIMENTO",
+            entrevistador: state.entrevistador,
+            horaAceite: resultado.horaAceite || ""
+          };
+          fichaRecebida.entrevistador = resultado.entrevistador || state.entrevistador;
+          if (!fichaRecebida.casoEspecial && item.casoEspecial) {
+            fichaRecebida.casoEspecial = item.casoEspecial;
+          }
+          state.fila = state.fila.filter(x => x.row !== rowNumber);
           salvarFichaAtiva(fichaRecebida);
+          renderizarFila();
+          mostrarToast(`Atendimento iniciado: ${fichaRecebida.nome}`);
           buscarFila(true);
           if (!fichaRecebida.cpf || fichaRecebida.cpf.includes("*")) {
             consultarDetalheAtivo(rowNumber);
           }
+        } else if (resultado && resultado.codigo === "ATENDIMENTO_PENDENTE" && resultado.itemPendente) {
+          salvarFichaAtiva(resultado.itemPendente);
+          mostrarToast(resultado.erro || "Você já possui um atendimento pendente.", 6000, "alerta");
+          buscarFila(true);
         } else {
-          // Reverte o atendimento se outro servidor já aceitou ou houve recusa da planilha
-          salvarFichaAtiva(null);
-          const msgAviso = (resultado && (resultado.codigo === "JA_ACEITO" || resultado.codigo === "JA_FINALIZADO"))
-            ? ((resultado && resultado.erro) || "Outro servidor já aceitou este atendimento.")
-            : ((resultado && resultado.erro) || "Erro ao aceitar atendimento.");
-          mostrarToast(msgAviso, 6000, "alerta");
+          if (resultado && (resultado.codigo === "JA_ACEITO" || resultado.codigo === "JA_FINALIZADO" || resultado.codigo === "LINHA_VAZIA")) {
+            state.fila = state.fila.filter(x => x.row !== rowNumber);
+            renderizarFila();
+          }
+          const msgAviso = (resultado && resultado.erro) || "Outro servidor já aceitou este atendimento.";
+          mostrarToast(msgAviso, 5500, "alerta");
           buscarFila(true);
         }
       } catch (e) {
-        salvarFichaAtiva(null);
-        mostrarToast("Erro de conexão ao aceitar atendimento. Atualizando a fila...", 5000, "alerta");
+        mostrarToast("Erro de conexão ao aceitar atendimento. Sincronizando fila...", 5000, "alerta");
         buscarFila(true);
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Aceitar";
+        aceitandoEmAndamento = false;
+        document.querySelectorAll(".btn-accept").forEach(b => { b.disabled = false; });
+        const btnAtual = document.getElementById(`btnAccept_${rowNumber}`);
+        if (btnAtual) {
+          btnAtual.textContent = "Aceitar";
         }
       }
     }
@@ -2682,6 +2725,11 @@
           mostrarToast("Atendimento finalizado e gravado na planilha!");
         } else {
           mostrarToast((resultado && resultado.erro) || "Erro ao finalizar atendimento.", 4000, "alerta");
+          if (resultado && (resultado.codigo === "JA_FINALIZADO" || resultado.codigo === "DONO_DIFERENTE")) {
+            salvarFichaAtiva(null);
+            fecharModalFinalizacao();
+            buscarFila(true);
+          }
         }
       } catch (e) {
         mostrarToast("Erro de conexão ao finalizar.", 3500, "alerta");
@@ -2774,8 +2822,8 @@
           buscarFila(true);
           mostrarToast("Cidadão devolvido para a fila.");
         } else {
-          mostrarToast((resultado && resultado.erro) || "Erro ao devolver para a fila");
-          if (resultado && resultado.codigo === "DONO_DIFERENTE") {
+          mostrarToast((resultado && resultado.erro) || "Erro ao devolver para a fila", 4000, "alerta");
+          if (resultado && (resultado.codigo === "DONO_DIFERENTE" || resultado.codigo === "JA_FINALIZADO" || resultado.codigo === "NAO_EM_ATENDIMENTO")) {
             salvarFichaAtiva(null);
             buscarFila(true);
           }
@@ -2818,8 +2866,8 @@
           buscarFila(true);
           mostrarToast(`Redirecionado para: ${novaFrente}`, 4000, "sucesso");
         } else {
-          mostrarToast((resultado && resultado.erro) || "Erro ao redirecionar atendimento");
-          if (resultado && resultado.codigo === "DONO_DIFERENTE") {
+          mostrarToast((resultado && resultado.erro) || "Erro ao redirecionar atendimento", 4000, "alerta");
+          if (resultado && (resultado.codigo === "DONO_DIFERENTE" || resultado.codigo === "JA_FINALIZADO" || resultado.codigo === "NAO_EM_ATENDIMENTO")) {
             salvarFichaAtiva(null);
             buscarFila(true);
           }
