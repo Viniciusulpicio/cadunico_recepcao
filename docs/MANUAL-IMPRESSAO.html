@@ -491,5 +491,36 @@
   <li><strong>Verificação dos Postos:</strong> O script mescla as branches, testa a sintaxe do sistema, dispara o deploy do GitHub Pages e valida a comunicação remota com os postos Central, Teotônio Vilela e Rosa Modelli.</li>
 </ol>
 
+<hr />
+<h2>11. Sistema de Averiguação Cadastral (AV)</h2>
+<p>O módulo de <strong>Averiguação Cadastral (AV)</strong> padroniza o registro de inconsistências cadastrais (composição familiar, renda, endereço, documentação, escolaridade e vínculo de 2ª família no mesmo endereço), com <strong>isolamento total de sigilo em 2 planilhas separadas</strong>, concatenação automática de PDFs/imagens via <code>pdf-lib</code> e cobrança rápida de documentos via WhatsApp em 1 clique.</p>
+
+<h3>Identificadores no Google Drive (<code>cadunico.marilia.sp@gmail.com</code>)</h3>
+<table>
+  <thead>
+    <tr><th>Recurso</th><th>ID Google Drive</th><th>Permissão / Função</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Pasta Raiz (<code>averiguacao</code>)</strong></td><td><code>1fG7guJCmFh8TYRFiBNZmQioIsIahfhPS</code></td><td>Restrita à Triagem/Coordenação</td></tr>
+    <tr><td><strong>Documento Mestre AV (Docs v4)</strong></td><td><code>1yEskDb9H9HtUuYfEM-UwkY6oUaWwREiPLK6LuARFLRw</code></td><td>Modelo executivo de 2 páginas (timbre de Marília)</td></tr>
+    <tr><td><strong>Pasta <code>PDFs Averiguação</code></strong></td><td><code>15_1eh-l_HPxxs_Svo62FzoZS4xyOmcxY</code></td><td>PDFs finais concatenados (Técnica como Leitor)</td></tr>
+    <tr><td><strong>Google Forms (10 seções)</strong></td><td><code>1IPqa1RuyzZYV8hWrv_JtqUMogWY0fccnUq6B-KZoDqg</code></td><td>Coleta e-mail verificado + WhatsApp + 2ª Família + Uploads</td></tr>
+    <tr><td><strong>Planilha 1 — Triagem (<code>GERAL solicitação AV</code>)</strong></td><td><code>1cK0wG0IBPSOvxewIaA4g9jbo2DrK4j8JrZjL8mIxbSs</code></td><td>Exclusiva Triagem/Coordenação (<strong>sem acesso</strong> da Técnica)</td></tr>
+    <tr><td><strong>Planilha 2 — Técnica (<code>TECNICA - Averiguação Cadastral</code>)</strong></td><td><code>1fKH1VyU-H6rZM2xGdKB4NqkwNM0iYXeKI-OaBtk04IA</code></td><td>Exclusiva da Técnica (Editor) — recebe só casos encaminhados</td></tr>
+  </tbody>
+</table>
+
+<h3>Fluxo Operacional (Triagem → Técnica → Complementação)</h3>
+<ol>
+  <li><strong>Entrada e PDF Concatenado:</strong> Cada envio do Forms gera protocolo sequencial (<code>AV-YYYY-NNNN</code>), grava a linha na aba <code>Triagem</code> com links clicáveis (<code>RichTextValue</code>) e gera <strong>1 único PDF A4</strong> juntando o formulário limpo (2 páginas só com os itens marcados em tópicos) + Folhas Resumo, RGs e Outros Documentos (PDF, JPG ou PNG).</li>
+  <li><strong>Filtro na Triagem:</strong> Na coluna <code>DECISÃO DA TRIAGEM</code> (<code>BC</code>), a equipe finaliza o caso na triagem ou seleciona <code>Enviar para Averiguação / Visita Técnica</code> — copiando automaticamente <strong>apenas aquele protocolo</strong> para a Planilha 2 da Técnica, sem duplicar.</li>
+  <li><strong>Execução Livre e Espelho Automático:</strong> A Técnica trabalha na Planilha 2 sem ver os outros casos da Triagem. Ao alterar o status para concluído, a data de conclusão preenche sozinha e um gatilho de 15 minutos na Planilha 1 sincroniza o status de volta na coluna espelho (<code>BH</code>).</li>
+  <li><strong>Pedir Mais Informação / Documento (WhatsApp 1-Clique):</strong> Em qualquer uma das 2 planilhas, clique na linha e use o menu <strong>Pedir Mais Informação / Documento ao Solicitante</strong> (<code>Modal_Complementacao.html</code>) para registrar a pendência e abrir o WhatsApp do servidor já com a mensagem pronta (<code>wa.me/5514...</code>).</li>
+</ol>
+
+<div class="note">
+  <strong>Manutenção de Gatilhos:</strong> Se o formulário parar de preencher a aba <code>Triagem</code> ou gerar PDF, abra a Planilha 1 e clique em <strong>Averiguação Cadastral → Instalar gatilhos automáticos (Formulário + Triagem + Sync)</strong>. Para gerar novamente o PDF concatenado de um caso específico, use <strong>Gerar / Regerar PDF da linha selecionada</strong>.
+</div>
+
 </body>
 </html>

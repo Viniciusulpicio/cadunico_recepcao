@@ -373,3 +373,25 @@ O script fará de forma 100% automática:
 | **Central** | ✅ Configurado | ✅ Versão Dezembro | ✅ Respondendo 200 |
 | **Teotônio Vilela** | ✅ Configurado | ✅ Versão Dezembro | ✅ Respondendo 200 |
 | **Rosa Modelli** | ✅ Configurado | ✅ Versão Dezembro | ✅ Respondendo 200 |
+
+---
+
+## 11. Sistema de Averiguação Cadastral (AV)
+
+O módulo de **Averiguação Cadastral** controla o fluxo completo de solicitações com indícios de inconsistência no Cadastro Único (composição familiar, renda, endereço, documentação, escolaridade e cadastros vinculados de 2ª família no mesmo domicílio), mantendo **sigilo total entre Triagem e Técnica** através de duas planilhas separadas.
+
+### 11.1. Identificadores Principais no Google Drive
+- **Pasta Raiz (`averiguacao`):** `1fG7guJCmFh8TYRFiBNZmQioIsIahfhPS` *(manter Restrita)*.
+- **Google Forms (10 seções):** `1IPqa1RuyzZYV8hWrv_JtqUMogWY0fccnUq6B-KZoDqg` *(coleta e-mail verificado do servidor + WhatsApp validado `(dd) 99999-9999` + 2ª família opcional com pulo automático + uploads de Folha Resumo, RG e Outros Documentos)*.
+- **Documento Mestre AV (Google Docs executivo — 2 páginas):** `1yEskDb9H9HtUuYfEM-UwkY6oUaWwREiPLK6LuARFLRw`.
+- **Pasta de PDFs Concatenados (`PDFs Averiguação`):** `15_1eh-l_HPxxs_Svo62FzoZS4xyOmcxY` *(compartilhar como Leitor com a Técnica)*.
+- **Planilha 1 — Triagem (`GERAL solicitação AV`):** `1cK0wG0IBPSOvxewIaA4g9jbo2DrK4j8JrZjL8mIxbSs` *(acesso restrito à Triagem/Coordenação — **não** compartilhar com a Técnica)*.
+- **Planilha 2 — Técnica (`TECNICA - Averiguação Cadastral`):** `1fKH1VyU-H6rZM2xGdKB4NqkwNM0iYXeKI-OaBtk04IA` *(compartilhar como Editor com a Técnica)*.
+
+### 11.2. Como Funciona o Fluxo (Triagem → Técnica → WhatsApp)
+1. **Envio pelo Formulário:** Gera protocolo sequencial (`AV-YYYY-NNNN`), grava a linha na aba `Triagem` (65 colunas `A`–`BM`, links nativos `RichTextValue` sem `#ERROR!`) e monta **1 único PDF A4 concatenado** via `pdf-lib` (2 páginas limpas com apenas os itens marcados em tópicos `•` + Folhas Resumo, RGs e Outros Documentos anexados em PDF ou JPG/PNG).
+2. **Filtro na Triagem:** Na coluna `DECISÃO DA TRIAGEM` (`BC`), a equipe pode finalizar o caso na própria triagem (`Finalizado na Triagem (Sem Visita)`) ou escolher **`Enviar para Averiguação / Visita Técnica`** — o script envia automaticamente **apenas aquele caso** para a Planilha 2 (sem duplicar e sem dar acesso à Triagem).
+3. **Retorno de Status (Espelho):** A Técnica trabalha livremente na Planilha 2 (`Prioridade`, `Previsão/Data Visita`, `Tentativas`, `Estratégia`, `Situação Identificada`, `Status`, `Parecer`). Ao concluir, a `DATA DA CONCLUSÃO` preenche sozinha e um gatilho de 15 minutos na Planilha 1 sincroniza o status de volta na coluna `STATUS NA AVERIGUAÇÃO (ESPELHO)` (`BH`).
+4. **Pedir Mais Informação ou Documento (1 Clique):** Em qualquer uma das 2 planilhas, selecione a linha e acesse **Pedir Mais Informação / Documento ao Solicitante**. O modal (`Modal_Complementacao.html`) registra a pendência, muda o status para `Aguardando Complementação do Solicitante` e gera o botão verde **`Abrir WhatsApp do Solicitante (Pronto para Enviar)`** (`wa.me/5514...`).
+
+> Documentação técnica completa em [09-averiguacao-cadastral-av.md](09-averiguacao-cadastral-av.md).

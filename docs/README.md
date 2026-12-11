@@ -31,6 +31,8 @@ Guia mestre de governança, sustentação, backup e manutenção de todos os sis
    Funcionamento do backup diário externo das planilhas e dos 80+ scripts `.gs` (`[SCRIPT]`) e contato para restauração imediata.
 9. [08 - Virada Mensal e Casos Especiais](08-virada-mensal-e-casos-especiais.md)
    Procedimento completo de virada de mês (script automático + checklist manual), fluxo de Casos Especiais (Gestão Mensal -> Recepção -> Web), latência zero e validações obrigatórias.
+10. [09 - Sistema de Averiguação Cadastral (AV)](09-averiguacao-cadastral-av.md)
+    Solicitação de averiguação com 2ª família vinculada, concatenação automática de PDFs/imagens (`pdf-lib`), isolamento de sigilo em 2 planilhas (Triagem → Planilha exclusiva da Técnica) e pedido de complementação em 1 clique via WhatsApp.
 
 ---
 

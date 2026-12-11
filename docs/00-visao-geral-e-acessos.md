@@ -21,6 +21,7 @@ Este documento centraliza as contas, permissões, estrutura de módulos e contat
 Todas as ferramentas operam a partir das pastas principais:
 - `adm`: Sistema de fichas e processos do Bolsa Família.
 - `cadastramento domiciliar`: Agendamento, roteirização e termos de CD.
+- `averiguacao`: Triagem de averiguação cadastral, geração de dossiê PDF concatenado com anexos e planilha isolada da Técnica.
 - `relatorios`: Dividida entre as planilhas de **Recepção/Fila dos Postos** (`RECEPCAO` e `Config_Postos_CadUnico`) e as planilhas de **Relatórios Estatísticos e Produção dos Servidores** (`RELATORIO SERVIDOR`, `RELATORIO CD` e `Gestão Mensal de Atendimentos`).
 - `avaliacao atendimento`: Formulário e dashboards mensais de satisfação dos munícipes.
 - `MODELOS DOCUMENTOS`: 20 modelos `.odt`/`.docx` de declarações/encaminhamentos e planilha `BAIRROS X CRAS.xlsx`.
@@ -43,6 +44,8 @@ Todas as ferramentas operam a partir das pastas principais:
    - Declarações, termos unipessoais, fichas de exclusão, encaminhamentos, tabela `BAIRROS X CRAS.xlsx` e Formulário Verde F1 preenchível.
 7. **Backup Automático Diário e Recuperação de Desastres**
    - Rotina diária externa que preserva todas as pastas do Drive, os 80+ códigos Apps Script vinculados ao lado de cada planilha (`[SCRIPT]`) e histórico de versões para restauração imediata em caso de perda ou invasão.
+8. **Averiguação Cadastral (`averiguacao`)**
+   - Google Forms (10 seções com suporte a 2ª família vinculada e uploads de Folha Resumo/RG/Outros) + Documento Mestre executivo em 2 páginas + concatenação automática de PDFs/imagens (`pdf-lib`) + isolamento de sigilo em duas planilhas (`GERAL solicitação AV` para Triagem e `TECNICA - Averiguação Cadastral` exclusiva da Técnica) + pedido de complementação via WhatsApp em 1 clique.
 
 ---
 
